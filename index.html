@@ -52,10 +52,76 @@ button:focus-visible{outline:3px solid #8fb8ff;outline-offset:2px}
   <div class="board"><svg id="b" role="grid" aria-label="Ripple board"></svg></div>
   <div class="msg" id="msg" aria-live="polite"></div>
   <div class="btns"><button id="retry">Restart level</button><button id="skip">Skip level</button></div>
-  <p class="how">Tap a dot. Its outer ring and every touching dot with the same outer ring pull together. <b>3 or more burst</b>, uncovering the ring underneath. If the new rings line up, they burst on their own. Chains are free! Only dots touching side by side link up; a diagonal only joins if something links it round the corner. Tap a dot that can't burst and its rings <b>rotate</b>: the outer ring moves to the centre. That uses a tap too.</p>
+  <p class="how">Tap a dot. Its outer ring and every touching dot with the same outer ring pull together. <b>3 or more burst</b>, uncovering the ring underneath. If the new rings line up, they burst on their own. Chains are free! Only dots touching side by side link up; a diagonal only joins if something links it round the corner. Tap a dot that can't burst and its rings <b>rotate</b>: the outer ring moves to the centre. That uses a tap too. Reaching three stars ends the level early.</p>
 </main>
 <script>
-const COL=["#ff6b6b","#4dd4c6","#ffcf4d","#a67bff","#5aa9ff"];
+const COL=["#ff6b6b","#4dd4c6","#ffcf4d","#a67bff","#5aa9ff","#ef88d3"];
+// First 50 boards: size, layers, colours, taps, seed, clear goal, difficulty.
+// Fixed seeds keep restarts identical. Later levels use procedural generation.
+const COURSE=[
+  [5, 2, 3, 4, 6104747, 25, "Learn"], // 1
+  [5, 2, 3, 4, 4209470, 25, "Learn"], // 2
+  [5, 2, 3, 4, 1314190, 29, "Learn"], // 3
+  [5, 2, 4, 6, 20418976, 18, "Learn"], // 4
+  [5, 2, 4, 6, 78523879, 20, "Learn"], // 5
+  [5, 2, 4, 6, 188628938, 27, "Learn"], // 6
+  [5, 2, 4, 6, 1733106, 12, "Normal"], // 7
+  [6, 2, 4, 8, 837832, 34, "Normal"], // 8
+  [6, 2, 4, 8, 942561, 43, "Normal"], // 9
+  [6, 2, 4, 8, 2047293, 38, "Hard"], // 10
+  [6, 3, 4, 8, 1152019, 46, "Easy"], // 11
+  [6, 3, 4, 8, 5256760, 47, "Normal"], // 12
+  [6, 3, 4, 8, 1361477, 65, "Normal"], // 13
+  [6, 3, 4, 8, 3466212, 71, "Normal"], // 14
+  [6, 3, 5, 10, 1570935, 63, "Hard"], // 15
+  [6, 3, 5, 10, 1675664, 46, "Easy"], // 16
+  [6, 3, 5, 10, 7780411, 50, "Normal"], // 17
+  [6, 3, 5, 10, 7885140, 51, "Normal"], // 18
+  [6, 3, 5, 10, 2989854, 59, "Normal"], // 19
+  [6, 3, 5, 10, 2094580, 51, "Hard"], // 20
+  [6, 3, 5, 10, 2199309, 53, "Easy"], // 21
+  [6, 3, 5, 10, 3304041, 40, "Normal"], // 22
+  [6, 3, 5, 10, 2408767, 64, "Normal"], // 23
+  [6, 3, 5, 10, 4513502, 53, "Normal"], // 24
+  [7, 3, 5, 10, 5618234, 77, "Hard"], // 25
+  [7, 3, 5, 12, 2722954, 63, "Easy"], // 26
+  [7, 3, 5, 12, 2827683, 73, "Normal"], // 27
+  [7, 3, 5, 12, 3932415, 66, "Normal"], // 28
+  [7, 3, 5, 12, 7037153, 65, "Normal"], // 29
+  [7, 3, 5, 12, 3141870, 64, "Hard"], // 30
+  [7, 3, 5, 12, 3246599, 59, "Easy"], // 31
+  [7, 3, 5, 12, 4351331, 66, "Normal"], // 32
+  [7, 3, 5, 12, 4456060, 68, "Normal"], // 33
+  [7, 3, 5, 12, 3560786, 56, "Normal"], // 34
+  [7, 3, 6, 12, 3665515, 36, "Hard"], // 35
+  [7, 4, 5, 14, 3770244, 96, "Easy"], // 36
+  [7, 4, 6, 14, 3874973, 93, "Normal"], // 37
+  [7, 4, 6, 14, 3979702, 72, "Normal"], // 38
+  [7, 4, 6, 14, 4084431, 77, "Normal"], // 39
+  [7, 4, 6, 14, 4189160, 80, "Hard"], // 40
+  [7, 4, 5, 14, 4293889, 59, "Easy"], // 41
+  [7, 4, 6, 14, 4398618, 78, "Normal"], // 42
+  [7, 4, 6, 14, 4503347, 67, "Normal"], // 43
+  [7, 4, 6, 14, 4608076, 61, "Normal"], // 44
+  [7, 4, 6, 14, 4712805, 95, "Hard"], // 45
+  [7, 4, 5, 14, 4817534, 86, "Easy"], // 46
+  [7, 4, 6, 14, 4922263, 53, "Normal"], // 47
+  [7, 4, 6, 14, 5026992, 77, "Normal"], // 48
+  [7, 4, 6, 14, 5131721, 79, "Normal"], // 49
+  [7, 4, 6, 14, 6236453, 98, "Hard"], // 50
+];
+const LESSONS=[
+  "Tap 3 or more matching outer rings that touch side to side.",
+  "Groups can turn corners. Diagonals alone don’t count.",
+  "Look underneath. Expose another group of 3 for a free chain.",
+  "No group? Tap a dot to move its outer ring to the centre.",
+  "Rotate a dot to match the colour of two neighbours.",
+  "A rotation costs one tap. The burst it triggers is free.",
+  "Try setting up the next burst before popping a group.",
+  "Look for a colour hidden under several matching rings.",
+  "A short burst can start a long chain.",
+  "First hard board. Plan your rotations before tapping."
+];
 const PLAN=[ // size, layers, colours, taps
  [5,2,3,6],[6,2,4,8],[6,3,4,8],[6,3,5,12],[6,3,5,10],[7,3,5,14],[7,3,5,12],[7,4,5,14],[7,4,6,16]];
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -133,20 +199,21 @@ function plan(B,taps,width){
 }
 
 function makeLevel(lv,attempt=0){
-  const [n,layers,ncol,taps]=PLAN[Math.min(lv,PLAN.length)-1];
-  const R=rng(lv*104729+attempt*1000003);
+  const fixed=COURSE[lv-1];
+  const [n,layers,ncol,taps,seed,target,tier]=fixed||PLAN[Math.min(lv,PLAN.length)-1];
+  const R=rng(seed??(lv*104729+attempt*1000003));
   for(let trial=0;trial<8;trial++){
     const B=Array.from({length:n},()=>Array.from({length:n},()=>
       Array.from({length:layers},()=>Math.floor(R()*ncol))));
-    const baseline=bot(B,taps);
-    const candidate=plan(B,taps,n===5?48:8);
-    const winner=candidate.score>baseline.score?candidate:baseline;
+    const baseline=fixed?null:bot(B,taps);
+    const candidate=plan(B,taps,fixed?12:8);
+    const winner=!baseline||candidate.score>baseline.score?candidate:baseline;
     const top=verify(B,taps,winner.route);
     if(top!==winner.score || top<10)continue;
-    const goal=Math.min(top-2,Math.round(baseline.score*.8));
+    const goal=Math.min(top-2,target??Math.round(baseline.score*.8));
     if(goal<3)continue;
     const middle=Math.min(top-1,Math.max(goal+1,Math.round((goal+top)/2)));
-    return {n,layers,taps,B,goal,middle,top,solution:winner.route,total:n*n*layers};
+    return {n,layers,taps,B,tier,goal,middle,top,solution:winner.route,total:n*n*layers};
   }
   // A verified starting puzzle is preferable to an untested random board.
   return makeLevel(1,0);
@@ -163,7 +230,7 @@ let dotsG,fxG;
 let attempt=0;
 function start(boardNumber=0){attempt=boardNumber;LV=makeLevel(level,attempt);B=clone(LV.B);tapsLeft=LV.taps;score=0;busy=false;
   svg.setAttribute("viewBox",`0 0 ${LV.n} ${LV.n}`);svg.innerHTML="";dotsG=mk("g",{},svg);fxG=mk("g",{},svg);
-  $("lvl").textContent="Level "+level;$("goal").textContent=LV.goal;$("msg").textContent="";draw();hud()}
+  $("lvl").textContent="Level "+level+(LV.tier==="Hard"?" · Hard":"");$("goal").textContent=LV.goal;$("msg").textContent=LESSONS[level-1]||"";draw();hud()}
 function draw(){dotsG.innerHTML="";const n=LV.n;
   mk("g",{},dotsG);// (was bridges; keeps child indexes stable)
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){const s=B[r][c];
@@ -211,7 +278,7 @@ function animateBurst(g,note){return new Promise(res=>{const [cy,cx]=g.center,co
     setTimeout(res,120)})})}
 function combo([r,c],k){const t=mk("text",{x:c+.5,y:r+.2,"text-anchor":"middle","font-size":.42,class:"combo"},fxG);t.textContent="×"+k;
   t.animate([{opacity:1,transform:"translateY(0)"},{opacity:0,transform:"translateY(-.6px)"}],{duration:800,fill:"forwards"}).finished.then(()=>t.remove())}
-function check(){const stuck=!moves(B).length;if(tapsLeft>0&&!stuck)return;
+function check(){const stuck=!moves(B).length;if(tapsLeft>0&&!stuck&&score<LV.top)return;
   const stars=score>=LV.top?3:score>=LV.middle?2:score>=LV.goal?1:0;
   const w=document.createElement("div");w.className="win";w.id="winbox";
   w.innerHTML=stars?`<div><h2>Level clear!</h2><div class="stars">${"★".repeat(stars)}${"☆".repeat(3-stars)}</div><p>${score} rings popped (goal ${LV.goal}). ${stars<3?`Next star at ${stars===1?LV.middle:LV.top} rings.`:"Three stars!"}</p><button class="main" id="next">Next level</button> <button id="again">Replay</button></div>`
@@ -227,4 +294,3 @@ start();
 </script>
 </body>
 </html>
-
