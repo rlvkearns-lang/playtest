@@ -51,7 +51,7 @@ button:focus-visible{outline:3px solid #8fb8ff;outline-offset:2px}
   <div class="bar" aria-hidden="true"><i id="fill"></i><span id="m1"></span><span id="m2"></span><span id="m3"></span></div>
   <div class="board"><svg id="b" role="grid" aria-label="Ripple board"></svg></div>
   <div class="msg" id="msg" aria-live="polite"></div>
-  <div class="btns"><button id="retry">New board</button><button id="skip">Skip level</button></div>
+  <div class="btns"><button id="retry">Restart level</button><button id="skip">Skip level</button></div>
   <p class="how">Tap a dot. Its outer ring and every touching dot with the same outer ring pull together. <b>3 or more burst</b>, uncovering the ring underneath. If the new rings line up, they burst on their own. Chains are free! Only dots touching side by side link up; a diagonal only joins if something links it round the corner. Tap a dot that can't burst and its rings <b>rotate</b>: the outer ring moves to the centre. That uses a tap too.</p>
 </main>
 <script>
@@ -219,10 +219,10 @@ function check(){const stuck=!moves(B).length;if(tapsLeft>0&&!stuck)return;
   document.body.appendChild(w);
   if(stars)[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.25,.07,"triangle"),i*120));
   if($("next"))$("next").onclick=()=>{w.remove();level++;store.set("level",level);start()};
-  $("again").onclick=()=>{w.remove();start(stars?attempt:attempt+1)};($("next")||$("again")).focus()}
+  $("again").onclick=()=>{w.remove();start(attempt)};($("next")||$("again")).focus()}
 svg.addEventListener("click",e=>{const g=e.target.closest(".dot");if(g)tap(+g.dataset.r,+g.dataset.c)});
 svg.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const g=e.target.closest(".dot");if(g){e.preventDefault();tap(+g.dataset.r,+g.dataset.c)}});
-$("retry").onclick=()=>{if(!busy)start(attempt+1)};$("skip").onclick=()=>{if(busy)return;level++;store.set("level",level);start()};
+$("retry").onclick=()=>{if(!busy)start(attempt)};$("skip").onclick=()=>{if(busy)return;level++;store.set("level",level);start()};
 start();
 </script>
 </body>
