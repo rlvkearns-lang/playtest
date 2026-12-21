@@ -79,7 +79,9 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
   </div>
   <p class="how">Drag from a word to another word it links with. Only the link types shown above count on this board. Paths can't cross. Every word must be linked, and words with two dots need two links. Some words have more than one possible partner, but only one way of linking them all fits on the board.</p>
 </main>
+<script src="../playtest.js"></script>
 <script>
+const session=playtest("wordlink");
 // Word Link generator core (shared by page and node test)
 const COMPOUNDS=`sun flower|sun light|sun fish|sun set|sun rise|sun shine|sun burn|sun day|star fish|star light|star dust|moon light|moon beam|moon walk|light house|light bulb|light year|fire fly|fire work|fire place|fire man|fire wood|fire light|fire house|house boat|house fly|house work|house hold|rain bow|rain coat|rain drop|rain fall|rain storm|rain water|snow ball|snow flake|snow man|snow fall|snow storm|water fall|water melon|water proof|foot ball|foot print|foot step|foot light|butter fly|butter cup|butter milk|tooth brush|tooth paste|tooth pick|hand shake|hand bag|hand book|book case|book mark|book worm|book shelf|book store|dog house|dog fish|cat fish|cat walk|cat nap|bee hive|sea shell|sea horse|sea food|sea side|sea weed|sea star|horse shoe|horse fly|horse power|gold fish|key board|key hole|bed room|bed time|bed rock|day light|day dream|day break|day time|pan cake|cup cake|cup board|pop corn|air plane|air port|air bag|eye ball|eye brow|eye lash|basket ball|base ball|hair brush|hair cut|news paper|paper work|bath room|bath tub|class room|mush room|back pack|back yard|back bone|grass hopper|jelly fish|sword fish|cow boy|play ground|play house|tree house|green house|night fall|night light|night mare|head light|head band|ear ring|finger print|life boat|life time|sail boat|rail way|high way|door bell|door way|wind mill|wind fall|thunder storm|black board|black bird|blue bird|blue berry|straw berry|honey bee|honey moon|card board|skate board|surf board|camp fire|wild fire|wild life|pine apple|pine cone|ice berg|cream cheese|cheese cake|time line|sky line|sky light|candle light|candle stick|drum stick|lip stick|chop stick|fish bowl|gold mine|land mark|land slide|rain forest|star ship|sun glasses|spot light|flash light|moon shine`.split("|").map(s=>s.split(" "));
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -201,7 +203,12 @@ function newThings(lv){// what this level introduces compared with all earlier l
   for(let k=0;k<lv-1;k++){[...LEVELS[k].types].forEach(t=>seen.add(t));if(LEVELS[k].chains)chains=true}
   const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});if(firstMix)out.push({mix:true});return lv===1?[]:out}
 function build(){
-  L=levelData(level);
+  document.querySelector('[data-reward]')?.remove();
+  const selected=session.choose(level,LEVELS.length,i=>{
+    const b=levelData(i);
+    return b.chains*3+b.sol.length+b.n+b.alts;
+  });
+  L=levelData(selected);
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
   links=[];drag=null;
   $("typesHead").innerHTML=L.types.length>1?`<em>${L.types.length} kinds</em> of link on this board. Any of them count:`:"Links on this board:";
@@ -269,7 +276,7 @@ function step(nx){const cells=drag.cells,k=key(...nx);
   if(wordAt.has(k)){const b=wordAt.get(k);if(b===drag.a)return false;cells.push(nx);finish(b);return false}
   if(rockSet.has(k)||occupied().has(k))return false;
   cells.push(nx);tone(STEPS[Math.min(cells.length-1,9)],.06,.05);return true}
-function reject(a,b,text){[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong")});
+function reject(a,b,text){session.action();session.log("invalid");[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong")});
   tone(180,.25,.09,"sawtooth");$("msg").textContent=text;drag=null;render()}
 function finish(b){const a=drag.a,wa=W(a).w,wb=W(b).w,A=wa.toUpperCase(),B=wb.toUpperCase();
   if(links.some(l=>(l.a===a&&l.b===b)||(l.a===b&&l.b===a)))return reject(a,b,`${A} and ${B} are already linked`);
@@ -277,9 +284,9 @@ function finish(b){const a=drag.a,wa=W(a).w,wb=W(b).w,A=wa.toUpperCase(),B=wb.to
   const r=rel(wa,wb,L.types);
   if(!r){const other=REL.get(wa)&&REL.get(wa).get(wb);
     return reject(a,b,other?`${A} and ${B} are "${TYPES[other.t].name}", which doesn't count on this board`:`${A} and ${B} don't link`)}
-  links.push({a,b,cells:drag.cells.slice(),color:drag.color,label:r.label,t:r.t});drag=null;
+  session.action();links.push({a,b,cells:drag.cells.slice(),color:drag.color,label:r.label,t:r.t});drag=null;
   [784,988,1175].forEach((f,i)=>setTimeout(()=>tone(f,.18,.07,"triangle"),i*70));$("msg").textContent="";render();
-  if(L.words.every((w,i)=>deg(i)===w.need))setTimeout(win,450);
+  if(L.words.every((w,i)=>deg(i)===w.need))win();
   else if(!canFinish())$("msg").textContent="Hmm, the words left can't all be linked now. Tap a path to undo it.";
 }
 function canFinish(){// can the remaining links still be made and drawn? (generous: unsure counts as yes)
@@ -292,18 +299,23 @@ function canFinish(){// can the remaining links still be made and drawn? (genero
   const blocked=new Set([...L.words.map(w=>key(w.r,w.c)),...rockSet,...occupied().keys()]);
   return opts.some(m=>{const r=routable(L.n,pos,blocked,m,{left:15000});return !!r})}
 
-function win(){hints++;store.set("hints",hints);$("hc").textContent=hints;
+function win(){session.end("win");hints++;store.set("hints",hints);$("hc").textContent=hints;
   [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>tone(f,.25,.07,"triangle"),i*110));
   const w=document.createElement("div");w.className="win";w.id="winbox";
   w.innerHTML=`<div><h2>Linked!</h2><p>${links.map(l=>l.label).join(" · ")}</p><p>+1 hint</p><button class="main" id="next">Next level</button></div>`;
   document.body.appendChild(w);$("next").onclick=()=>{w.remove();level++;store.set("level",level);build()};$("next").focus()}
-$("reset").onclick=()=>{links=[];drag=null;$("msg").textContent="";render()};
-$("skip").onclick=()=>{level++;store.set("level",level);build()};
+$("reset").onclick=()=>{session.end("reset");build()};
+$("skip").onclick=()=>{session.end("skip");level++;store.set("level",level);build()};
 $("hint").onclick=()=>{
-  if(hints<=0){$("msg").textContent="No hints left. (Watch an ad: +1 hint, placeholder)";return}
+  if(hints<=0){if($("msg").querySelector("button"))return;
+    $("msg").textContent="Earn a hint by finishing a puzzle.";
+    session.offer($("msg"),"+1 hint",()=>{
+      hints++;store.set("hints",hints);$("hc").textContent=hints;
+      $("msg").textContent="Hint added";
+    });return}
   const k2=(x,y)=>[x,y].sort().join("|"),solKey=new Set(L.sol.map(([x,y])=>k2(x,y)));
   const bad=links.findIndex(l=>!solKey.has(k2(W(l.a).w,W(l.b).w)));
-  hints--;store.set("hints",hints);$("hc").textContent=hints;
+  session.hint();hints--;store.set("hints",hints);$("hc").textContent=hints;
   if(bad>=0){const l=links[bad];links.splice(bad,1);render();$("msg").textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;return}
   const done=new Set(links.map(l=>k2(W(l.a).w,W(l.b).w)));
   const sp=L.paths.find(p=>!done.has(k2(...p.pair)));if(!sp)return;
