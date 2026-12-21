@@ -56,7 +56,8 @@ button:focus-visible{outline:3px solid #8fb8ff;outline-offset:2px}
 </main>
 <script src="playtest.js"></script>
 <script>
-const session=playtest("ripple");
+// playtest.js (playtest site only) records local stats; elsewhere these hooks do nothing
+const session=typeof playtest==="function"?playtest("ripple"):{choose:l=>l,end(){},offer(){},log(){},action(){},hint(){},get bonus(){return false}};
 const COL=["#ff6b6b","#4dd4c6","#ffcf4d","#a67bff","#5aa9ff","#ef88d3"];
 // First 50 boards: size, layers, colours, taps, seed, clear goal, difficulty.
 // Fixed seeds keep restarts identical. Later levels use procedural generation.
