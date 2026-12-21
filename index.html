@@ -54,7 +54,9 @@ button:focus-visible{outline:3px solid #8fb8ff;outline-offset:2px}
   <div class="btns"><button id="retry">Restart level</button><button id="skip">Skip level</button></div>
   <p class="how">Tap a dot. Its outer ring and every touching dot with the same outer ring pull together. <b>3 or more burst</b>, uncovering the ring underneath. If the new rings line up, they burst on their own. Chains are free! Only dots touching side by side link up; a diagonal only joins if something links it round the corner. Tap a dot that can't burst and its rings <b>rotate</b>: the outer ring moves to the centre. That uses a tap too. Reaching three stars ends the level early.</p>
 </main>
+<script src="playtest.js"></script>
 <script>
+const session=playtest("ripple");
 const COL=["#ff6b6b","#4dd4c6","#ffcf4d","#a67bff","#5aa9ff","#ef88d3"];
 // First 50 boards: size, layers, colours, taps, seed, clear goal, difficulty.
 // Fixed seeds keep restarts identical. Later levels use procedural generation.
@@ -228,7 +230,11 @@ let AC=null;function tone(f,d=.12,v=.07,type="sine"){try{AC=AC||new (window.Audi
 const SCALE=[392,440,523,587,659,784,880,1047,1175,1319,1568,1760];
 let dotsG,fxG;
 let attempt=0;
-function start(boardNumber=0){attempt=boardNumber;LV=makeLevel(level,attempt);B=clone(LV.B);tapsLeft=LV.taps;score=0;busy=false;
+function start(boardNumber=0){attempt=boardNumber;const selected=session.choose(level,COURSE.length,i=>{
+    const row=COURSE[i-1];
+    return ({Easy:0,Normal:1,Hard:2}[row[6]]||0)*100+row[5]/row[3];
+  });
+  LV=makeLevel(level<=COURSE.length?selected:level,attempt);B=clone(LV.B);tapsLeft=LV.taps;score=0;busy=false;
   svg.setAttribute("viewBox",`0 0 ${LV.n} ${LV.n}`);svg.innerHTML="";dotsG=mk("g",{},svg);fxG=mk("g",{},svg);
   $("lvl").textContent="Level "+level+(LV.tier==="Hard"?" · Hard":"");$("goal").textContent=LV.goal;$("msg").textContent=LESSONS[level-1]||"";draw();hud()}
 function draw(){dotsG.innerHTML="";const n=LV.n;
@@ -244,7 +250,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function tap(r,c){if(busy||tapsLeft<=0)return;
   const C=clone(B),waves=play(C,r,c);
   if(!waves){wobble(r,c);tone(150,.15,.06,"triangle");$("msg").textContent="Nothing to rotate here";return}
-  busy=true;tapsLeft--;$("msg").textContent="";let note=0;
+  session.action();busy=true;tapsLeft--;$("msg").textContent="";let note=0;
   if(waves.rotated){const s=B[r][c];s.unshift(s.pop());await spin(r,c);draw();hud();
     if(!waves.length)$("msg").textContent="Rotated";}
   for(let w=0;w<waves.length;w++){const wave=waves[w];
@@ -254,7 +260,7 @@ async function tap(r,c){if(busy||tapsLeft<=0)return;
     if(w>0){combo(wave.bursts[0].center,w+1)}
     await sleep(120)}
   if(waves.length>2)$("msg").textContent=`Chain ×${waves.length}!`;
-  busy=false;hud();check()}
+  session.log("move",{waves:waves.length,rotated:!!waves.rotated,score});busy=false;hud();check()}
 function spin(r,c){tone(300,.12,.05,"triangle");setTimeout(()=>tone(260,.12,.04,"triangle"),70);
   const g=dotsG.children[1+r*LV.n+c];g.style.transformBox="fill-box";g.style.transformOrigin="center";
   return g.animate([{transform:`translate(${c+.5}px,${r+.5}px) scale(1) rotate(0deg)`},{transform:`translate(${c+.5}px,${r+.5}px) scale(.55) rotate(180deg)`},{transform:`translate(${c+.5}px,${r+.5}px) scale(1) rotate(360deg)`}],{duration:280,easing:"ease-in-out"}).finished}
@@ -285,11 +291,15 @@ function check(){const stuck=!moves(B).length;if(tapsLeft>0&&!stuck&&score<LV.to
     :`<div><h2>${stuck&&tapsLeft>0?"No moves left":"Out of taps"}</h2><p>${score} of ${LV.goal} rings.</p><button class="main" id="again">Try again</button></div>`;
   document.body.appendChild(w);
   if(stars)[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.25,.07,"triangle"),i*120));
+  if(stars)session.end("win",{score,goal:LV.goal,stars});
+  else if(!stuck)session.offer(w.firstElementChild,"+3 taps",()=>{
+    w.remove();tapsLeft=3;hud();$("msg").textContent="3 extra taps";
+  });
   if($("next"))$("next").onclick=()=>{w.remove();level++;store.set("level",level);start()};
-  $("again").onclick=()=>{w.remove();start(attempt)};($("next")||$("again")).focus()}
+  $("again").onclick=()=>{if(!stars)session.end("loss",{score,goal:LV.goal});w.remove();start(attempt)};($("next")||$("again")).focus()}
 svg.addEventListener("click",e=>{const g=e.target.closest(".dot");if(g)tap(+g.dataset.r,+g.dataset.c)});
 svg.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const g=e.target.closest(".dot");if(g){e.preventDefault();tap(+g.dataset.r,+g.dataset.c)}});
-$("retry").onclick=()=>{if(!busy)start(attempt)};$("skip").onclick=()=>{if(busy)return;level++;store.set("level",level);start()};
+$("retry").onclick=()=>{if(!busy){session.end("reset");start(attempt)}};$("skip").onclick=()=>{if(busy)return;session.end("skip");level++;store.set("level",level);start()};
 start();
 </script>
 </body>
