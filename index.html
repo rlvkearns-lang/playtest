@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ripple</title>
+<meta name="claude:search" content="Ripple puzzle prototype: dots made of coloured rings. Tap a dot to pull matching outer rings together; three or more burst, exposing the colours underneath and setting off chain reactions. Limited taps, generated levels, star goals.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f4f0ff;--card:#241f3d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(circle at 50% 20%,#2c2357,#141026 70%);color:var(--ink);font:16px/1.45 Fredoka,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overflow-x:clip;min-height:100%}
+main{max-width:520px;margin:0 auto;padding:14px 16px 32px;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:30px;line-height:1.05;margin:0;font-weight:700;letter-spacing:.02em}
+.lvl{font-weight:600;background:#3a3263;border-radius:999px;padding:6px 14px}
+.hud{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+.hud div{background:var(--card);border-radius:16px;padding:8px 4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.hud small{display:block;opacity:.7;font-size:13px}
+.hud b{font-size:24px;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:9px;background:#2b2548;overflow:hidden;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ffb84d,#ff6fa8);border-radius:9px;transition:width .3s}
+.bar span{position:absolute;top:-3px;bottom:-3px;width:3px;background:#fff;border-radius:2px;opacity:.85}
+.board{background:#1c1733;border-radius:24px;padding:8px;box-shadow:0 12px 30px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.06)}
+svg#b{display:block;width:100%;height:auto;touch-action:manipulation;overflow:visible}
+.dot{cursor:pointer}
+.dot:focus{outline:none}.dot:focus-visible .focus{stroke:#fff}
+.focus{fill:none;stroke:transparent;stroke-width:.04}
+.msg{min-height:28px;text-align:center;font-size:18px;font-weight:600}
+.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font:600 16px Fredoka,system-ui,sans-serif;min-height:44px;border-radius:14px;border:0;padding:0 16px;background:#3a3263;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+button.main{background:#ff6fa8;color:#fff;box-shadow:0 3px 0 #b83a6c}
+button:focus-visible{outline:3px solid #8fb8ff;outline-offset:2px}
+.how{font-size:15px;opacity:.8;margin:0}
+.win{position:fixed;inset:0;background:rgba(10,6,24,.6);display:grid;place-items:center;z-index:9;padding:20px}
+.win>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.5)}
+.win h2{font-size:32px;margin:0 0 4px}.stars{font-size:40px;letter-spacing:6px;color:#ffcf4d}
+.combo{font-weight:700;fill:#fff;paint-order:stroke;stroke:#141026;stroke-width:.06;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Ripple</h1><span class="lvl" id="lvl">Level 1</span></div>
+  <div class="hud">
+    <div><small>Taps left</small><b id="taps">8</b></div>
+    <div><small>Rings popped</small><b id="score">0</b></div>
+    <div><small>Goal</small><b id="goal">20</b></div>
+  </div>
+  <div class="bar" aria-hidden="true"><i id="fill"></i><span id="m1"></span><span id="m2"></span><span id="m3"></span></div>
+  <div class="board"><svg id="b" role="grid" aria-label="Ripple board"></svg></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="btns"><button id="retry">Restart level</button><button id="skip">Skip level</button></div>
+  <p class="how">Tap a dot. Its outer ring and every touching dot with the same outer ring pull together. <b>3 or more burst</b>, uncovering the ring underneath. If the new rings line up, they burst on their own. Chains are free! Only dots touching side by side link up; a diagonal only joins if something links it round the corner. Tap a dot that can't burst and its rings <b>rotate</b>: the outer ring moves to the centre. That uses a tap too.</p>
+</main>
+<script>
+const COL=["#ff6b6b","#4dd4c6","#ffcf4d","#a67bff","#5aa9ff"];
+const PLAN=[ // size, layers, colours, taps
+ [5,2,3,6],[6,2,4,8],[6,3,4,8],[6,3,5,12],[6,3,5,10],[7,3,5,14],[7,3,5,12],[7,4,5,14],[7,4,6,16]];
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem("rp_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("rp_"+k,JSON.stringify(v))}catch(e){}}};
+const N4=[[1,0],[-1,0],[0,1],[0,-1]];
+
+// ---------- rules (pure, also used by the bot that sets goals) ----------
+const outerOf=(B,r,c)=>{const s=B[r][c];return s.length?s[s.length-1]:-1};
+function group(B,r,c){const col=outerOf(B,r,c);if(col<0)return[];const n=B.length,seen=new Set([r*n+c]),out=[[r,c]];
+  for(let i=0;i<out.length;i++){const [y,x]=out[i];for(const [dy,dx] of N4){const ny=y+dy,nx=x+dx;if(ny<0||nx<0||ny>=n||nx>=n||seen.has(ny*n+nx))continue;if(outerOf(B,ny,nx)===col){seen.add(ny*n+nx);out.push([ny,nx])}}}
+  return out}
+// returns the waves of a tap: [{bursts:[{center,cells,color}]}], mutating B
+// a tap that can't burst rotates the dot's rings instead (outer ring moves to the centre); waves.rotated marks it
+function play(B,r,c){const n=B.length;let first=group(B,r,c),rotated=false;
+  if(first.length<3){const s=B[r][c];if(s.length<2)return null;s.unshift(s.pop());rotated=true;first=group(B,r,c);
+    if(first.length<3){const w=[];w.rotated=true;return w}}
+  const waves=[];waves.rotated=rotated;let cur=[{center:[r,c],cells:first,color:outerOf(B,r,c)}];
+  while(cur.length){cur.forEach(g=>g.cells.forEach(([y,x])=>B[y][x].pop()));waves.push({bursts:cur});
+    const changed=cur.flatMap(g=>g.cells),taken=new Set(),next=[];
+    for(const [y,x] of changed){if(taken.has(y*n+x)||outerOf(B,y,x)<0)continue;const g=group(B,y,x);g.forEach(([a,b])=>taken.add(a*n+b));if(g.length>=3)next.push({center:[y,x],cells:g,color:outerOf(B,y,x)})}
+    cur=next}
+  return waves}
+const clone=B=>B.map(row=>row.map(s=>s.slice()));
+const count=w=>w.reduce((a,v)=>a+v.bursts.reduce((x,g)=>x+g.cells.length,0),0);
+function moves(B){const n=B.length,seen=new Set(),out=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++){if(seen.has(r*n+c))continue;const g=group(B,r,c);
+  if(g.length>=3){g.forEach(([a,b])=>seen.add(a*n+b));out.push([r,c])}else if(B[r][c].length>1)out.push([r,c])}return out}
+function bot(B,taps){// greedy with one tap of lookahead
+  B=clone(B);let total=0;
+  for(let t=0;t<taps;t++){let best=null,bs=-1;
+    for(const [r,c] of moves(B)){const C=clone(B),got=count(play(C,r,c));let fut=0;if(t<taps-1)for(const [r2,c2] of moves(C))fut=Math.max(fut,count(play(clone(C),r2,c2)));const s=got+fut*.9;if(s>bs){bs=s;best=[r,c]}}
+    if(!best)break;total+=count(play(B,...best))}
+  return total}
+function makeLevel(lv){const [n,layers,ncol,taps]=PLAN[Math.min(lv,PLAN.length)-1];const R=rng(lv*104729);
+  for(;;){const B=[];for(let r=0;r<n;r++){B.push([]);for(let c=0;c<n;c++){const s=[];for(let k=0;k<layers;k++)s.push(Math.floor(R()*ncol));B[r].push(s)}}
+    const best=bot(B,taps);
+    return {n,layers,taps,B,best,goal:Math.round(best*.8),total:n*n*layers}}}
+
+// ---------- view ----------
+let level=store.get("level",1),LV,B,tapsLeft,score,busy=false;
+const svg=$("b"),NS="http://www.w3.org/2000/svg";
+const mk=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const radius=(k,len)=>.45*(k+1)/Math.max(len,1);// ring k (0 = inner) of a stack
+let AC=null;function tone(f,d=.12,v=.07,type="sine"){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+const SCALE=[392,440,523,587,659,784,880,1047,1175,1319,1568,1760];
+let dotsG,fxG;
+function start(){LV=makeLevel(level);B=clone(LV.B);tapsLeft=LV.taps;score=0;busy=false;
+  svg.setAttribute("viewBox",`0 0 ${LV.n} ${LV.n}`);svg.innerHTML="";dotsG=mk("g",{},svg);fxG=mk("g",{},svg);
+  $("lvl").textContent="Level "+level;$("goal").textContent=LV.goal;$("msg").textContent="";draw();hud()}
+function draw(){dotsG.innerHTML="";const n=LV.n;
+  mk("g",{},dotsG);// (was bridges; keeps child indexes stable)
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const s=B[r][c];
+    const g=mk("g",{class:"dot",transform:`translate(${c+.5} ${r+.5})`,tabindex:s.length?0:-1,role:"gridcell","aria-label":s.length?`row ${r+1} column ${c+1}, ${s.length} rings`:"empty"},dotsG);g.dataset.r=r;g.dataset.c=c;
+    mk("circle",{r:.47,fill:"rgba(255,255,255,.03)"},g);
+    for(let k=s.length-1;k>=0;k--){mk("circle",{r:radius(k,LV.layers),fill:COL[s[k]],stroke:"#141026","stroke-width":.035},g)}
+    mk("circle",{class:"focus",r:.48},g)}}
+function hud(){$("taps").textContent=tapsLeft;$("score").textContent=score;const pct=x=>Math.min(100,x/(LV.best*1.15)*100);
+  $("fill").style.width=pct(score)+"%";[LV.goal,LV.best,Math.ceil(LV.best*1.15)].forEach((v,i)=>$("m"+(i+1)).style.left=`calc(${pct(v)}% - 2px)`)}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function tap(r,c){if(busy||tapsLeft<=0)return;
+  const C=clone(B),waves=play(C,r,c);
+  if(!waves){wobble(r,c);tone(150,.15,.06,"triangle");$("msg").textContent="Nothing to rotate here";return}
+  busy=true;tapsLeft--;$("msg").textContent="";let note=0;
+  if(waves.rotated){const s=B[r][c];s.unshift(s.pop());await spin(r,c);draw();hud();
+    if(!waves.length)$("msg").textContent="Rotated";}
+  for(let w=0;w<waves.length;w++){const wave=waves[w];
+    await Promise.all(wave.bursts.map(g=>animateBurst(g,note)));
+    wave.bursts.forEach(g=>{g.cells.forEach(([y,x])=>B[y][x].pop());score+=g.cells.length});note+=wave.bursts.length;
+    draw();hud();
+    if(w>0){combo(wave.bursts[0].center,w+1)}
+    await sleep(120)}
+  if(waves.length>2)$("msg").textContent=`Chain ×${waves.length}!`;
+  busy=false;hud();check()}
+function spin(r,c){tone(300,.12,.05,"triangle");setTimeout(()=>tone(260,.12,.04,"triangle"),70);
+  const g=dotsG.children[1+r*LV.n+c];g.style.transformBox="fill-box";g.style.transformOrigin="center";
+  return g.animate([{transform:`translate(${c+.5}px,${r+.5}px) scale(1) rotate(0deg)`},{transform:`translate(${c+.5}px,${r+.5}px) scale(.55) rotate(180deg)`},{transform:`translate(${c+.5}px,${r+.5}px) scale(1) rotate(360deg)`}],{duration:280,easing:"ease-in-out"}).finished}
+function wobble(r,c){const g=dotsG.children[1+r*LV.n+c];g.animate([{transform:`translate(${c+.5}px,${r+.5}px)`},{transform:`translate(${c+.42}px,${r+.5}px)`},{transform:`translate(${c+.58}px,${r+.5}px)`},{transform:`translate(${c+.5}px,${r+.5}px)`}],{duration:260})}
+function routes(g){// path from each cell to the centre through the group (straight steps only)
+  const k=([y,x])=>y*LV.n+x,inG=new Set(g.cells.map(k)),par=new Map([[k(g.center),null]]),q=[g.center];
+  for(let i=0;i<q.length;i++){const [y,x]=q[i];for(const [dy,dx] of N4){const nb=[y+dy,x+dx];if(inG.has(k(nb))&&!par.has(k(nb))){par.set(k(nb),q[i]);q.push(nb)}}}
+  return cell=>{const out=[cell];let p=par.get(k(cell));while(p){out.push(p);p=par.get(k(p))}return out}}
+function animateBurst(g,note){return new Promise(res=>{const [cy,cx]=g.center,col=COL[g.color],route=routes(g);
+  const flying=g.cells.map(([y,x])=>{const len=B[y][x].length,rad=radius(len-1,LV.layers);
+    // hide the real outer ring, fly a copy
+    const dot=dotsG.children[1+y*LV.n+x];const outer=dot.querySelectorAll("circle")[1];if(outer)outer.setAttribute("opacity",0);
+    const inner=radius(len-2,LV.layers);
+    const ring=mk("circle",{cx:x+.5,cy:y+.5,r:(rad+Math.max(inner,0))/2,fill:"none",stroke:col,"stroke-width":Math.max(rad-Math.max(inner,0),.06)},fxG);
+    const path=route([y,x]),steps=path.length-1;
+    return ring.animate(path.map(([py,px])=>({transform:`translate(${px-x}px,${py-y}px)`})),{duration:Math.max(160,Math.min(110*steps,520)),easing:"ease-in",fill:"forwards"}).finished.then(()=>ring.remove())});
+  Promise.all(flying).then(()=>{tone(SCALE[Math.min(note,SCALE.length-1)],.22,.08,"triangle");setTimeout(()=>tone(SCALE[Math.min(note,SCALE.length-1)]*1.5,.18,.04),40);
+    const boom=mk("circle",{cx:cx+.5,cy:cy+.5,r:.2+.04*g.cells.length,fill:col},fxG);
+    boom.animate([{opacity:.95,transform:"scale(1)"},{opacity:0,transform:"scale(1.9)"}],{duration:300,easing:"ease-out"}).finished.then(()=>boom.remove());boom.style.transformOrigin=`${cx+.5}px ${cy+.5}px`;boom.style.transformBox="view-box";
+    for(let i=0;i<8;i++){const a=i/8*Math.PI*2,p=mk("circle",{cx:cx+.5,cy:cy+.5,r:.06,fill:col},fxG);p.animate([{transform:"translate(0,0)",opacity:1},{transform:`translate(${Math.cos(a)*.8}px,${Math.sin(a)*.8}px)`,opacity:0}],{duration:380,easing:"ease-out"}).finished.then(()=>p.remove())}
+    setTimeout(res,120)})})}
+function combo([r,c],k){const t=mk("text",{x:c+.5,y:r+.2,"text-anchor":"middle","font-size":.42,class:"combo"},fxG);t.textContent="×"+k;
+  t.animate([{opacity:1,transform:"translateY(0)"},{opacity:0,transform:"translateY(-.6px)"}],{duration:800,fill:"forwards"}).finished.then(()=>t.remove())}
+function check(){const stuck=!moves(B).length;if(tapsLeft>0&&!stuck)return;
+  const stars=score>=Math.ceil(LV.best*1.15)?3:score>=LV.best?2:score>=LV.goal?1:0;
+  const w=document.createElement("div");w.className="win";w.id="winbox";
+  w.innerHTML=stars?`<div><h2>Level clear!</h2><div class="stars">${"★".repeat(stars)}${"☆".repeat(3-stars)}</div><p>${score} rings popped (goal ${LV.goal}). ${stars<3?`Bot best: ${LV.best}.`:"You beat the bot!"}</p><button class="main" id="next">Next level</button> <button id="again">Replay</button></div>`
+    :`<div><h2>${stuck&&tapsLeft>0?"No moves left":"Out of taps"}</h2><p>${score} of ${LV.goal} rings.</p><button class="main" id="again">Try again</button></div>`;
+  document.body.appendChild(w);
+  if(stars)[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.25,.07,"triangle"),i*120));
+  if($("next"))$("next").onclick=()=>{w.remove();level++;store.set("level",level);start()};
+  $("again").onclick=()=>{w.remove();start()};($("next")||$("again")).focus()}
+svg.addEventListener("click",e=>{const g=e.target.closest(".dot");if(g)tap(+g.dataset.r,+g.dataset.c)});
+svg.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const g=e.target.closest(".dot");if(g){e.preventDefault();tap(+g.dataset.r,+g.dataset.c)}});
+$("retry").onclick=()=>{if(!busy)start()};$("skip").onclick=()=>{if(busy)return;level++;store.set("level",level);start()};
+start();
+</script>
+</body>
+</html>

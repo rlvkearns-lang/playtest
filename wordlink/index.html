@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Word Link</title>
+<meta name="claude:search" content="Word Link puzzle prototype: draw paths to join words into compound words (fire + fly, rain + bow). Paths cannot cross, and only one pairing fits on the board. Flow-style path drawing with generated levels, hints and sounds.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#2a2330;--card:#fffaf0;--board:#3b3552;--cell:#4a4366;--cell2:#453e5f;--ok:#2fae5a;--bad:#e8453c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:linear-gradient(#ffe7c7,#fff4e4 45%,#ffe0d0);color:var(--ink);font:16px/1.45 Fredoka,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+main{max-width:520px;margin:0 auto;padding:14px 16px 32px;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:30px;line-height:1.05;margin:0;font-weight:700}
+.lvl{font-weight:600;background:#fff;border-radius:999px;padding:6px 14px;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.rule{background:var(--card);border-radius:16px;padding:10px 14px;font-size:17px;box-shadow:0 4px 0 rgba(0,0,0,.08)}
+.rule b{color:#d9622b}
+.board{background:var(--board);padding:10px;border-radius:24px;box-shadow:0 10px 24px rgba(40,30,60,.35),inset 0 2px 0 rgba(255,255,255,.15)}
+#grid{position:relative;display:grid;gap:4px;touch-action:none}
+.cell{aspect-ratio:1;border-radius:12px;background:var(--cell);position:relative;display:grid;place-items:center}
+.cell:nth-child(odd){background:var(--cell2)}
+.rock{background:repeating-linear-gradient(45deg,#2b2640 0 6px,#332d4a 6px 12px)!important}
+.rock::after{content:"";width:58%;height:46%;border-radius:45% 50% 40% 45%;background:radial-gradient(circle at 35% 30%,#a29bb8,#6e6789 60%,#57506f);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.word{z-index:2;background:var(--card)!important;color:var(--ink);font-weight:700;letter-spacing:.01em;box-shadow:0 4px 0 rgba(0,0,0,.25);cursor:pointer;text-transform:uppercase;line-height:1;text-align:center;padding:2px;overflow:hidden;transition:transform .12s}
+.word.linked{color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.3)}
+.word.active{transform:scale(1.08)}
+.word.wrong{animation:shake .4s;background:#ffd2cc!important}
+.word.hint{animation:hint 1s ease-in-out 3}
+@keyframes hint{50%{box-shadow:0 0 0 4px #fff,0 0 20px 8px #fff3a0}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+svg.paths{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
+svg.paths polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ghost{stroke:#fff;stroke-dasharray:.12 .18;opacity:.85}
+.found{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;justify-content:center}
+.chip{border-radius:999px;padding:4px 12px;color:#fff;font-weight:600;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.3)}to{transform:none}}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+button{font:600 16px Fredoka,system-ui,sans-serif;min-height:44px;border-radius:14px;border:0;padding:0 16px;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+button.main{background:#ff7a3d;color:#fff;box-shadow:0 3px 0 #c24d17}
+button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
+.msg{min-height:24px;text-align:center}
+.how{font-size:15px;opacity:.85;margin:0}
+.win{position:fixed;inset:0;background:rgba(40,25,40,.55);display:grid;place-items:center;z-index:9;padding:20px}
+.win>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
+.win h2{font-size:34px;margin:0 0 6px}
+@media(prefers-reduced-motion:reduce){.word.wrong,.word.hint,.chip{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Word Link</h1><span class="lvl" id="lvl">Level 1</span></div>
+  <div class="rule">Draw a path to join two words into <b>one word</b>: FIRE + FLY → firefly. Paths can't cross. <b>Every word must be linked.</b></div>
+  <div class="board"><div id="grid" aria-label="puzzle board"></div></div>
+  <div class="found" id="found" aria-live="polite"></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="btns">
+    <button id="hint">Hint (<span id="hc">3</span>)</button>
+    <button id="reset">Reset</button>
+    <button id="skip">Skip level</button>
+  </div>
+  <p class="how">Drag from a word to another word. Drag back to undo a step. Tap a word or path to remove its link. Some words fit more than one partner, but only one way of pairing them all fits on the board.</p>
+</main>
+<script>
+// Word Link generator core (shared by page and node test)
+const COMPOUNDS=`sun flower|sun light|sun fish|sun set|sun rise|sun shine|sun burn|sun day|star fish|star light|star dust|moon light|moon beam|moon walk|light house|light bulb|light year|fire fly|fire work|fire place|fire man|fire wood|fire light|fire house|house boat|house fly|house work|house hold|rain bow|rain coat|rain drop|rain fall|rain storm|rain water|snow ball|snow flake|snow man|snow fall|snow storm|water fall|water melon|water proof|foot ball|foot print|foot step|foot light|butter fly|butter cup|butter milk|tooth brush|tooth paste|tooth pick|hand shake|hand bag|hand book|book case|book mark|book worm|book shelf|book store|dog house|dog fish|cat fish|cat walk|cat nap|bee hive|sea shell|sea horse|sea food|sea side|sea weed|sea star|horse shoe|horse fly|horse power|gold fish|key board|key hole|bed room|bed time|bed rock|day light|day dream|day break|day time|pan cake|cup cake|cup board|pop corn|air plane|air port|air bag|eye ball|eye brow|eye lash|basket ball|base ball|hair brush|hair cut|news paper|paper work|bath room|bath tub|class room|mush room|back pack|back yard|back bone|grass hopper|jelly fish|sword fish|cow boy|play ground|play house|tree house|green house|night fall|night light|night mare|head light|head band|ear ring|finger print|life boat|life time|sail boat|rail way|high way|door bell|door way|wind mill|wind fall|thunder storm|black board|black bird|blue bird|blue berry|straw berry|honey bee|honey moon|card board|skate board|surf board|camp fire|wild fire|wild life|pine apple|pine cone|ice berg|ice cream|cream cheese|cheese cake|time line|sky line|sky light|candle light|candle stick|drum stick|lip stick|chop stick|fish bowl|gold mine|land mark|land slide|rain forest|star ship|sun glasses|spot light|flash light|moon shine`.split("|").map(s=>s.split(" "));
+const ACC=new Map();COMPOUNDS.forEach(([a,b])=>{ACC.set(a+"|"+b,a+b);ACC.set(b+"|"+a,a+b)});
+const acc=(a,b)=>ACC.get(a+"|"+b);
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// all 2-pair "swaps": (a,b)+(c,d) solution, (a,d)+(c,b) also valid compounds
+const QUADS=[];for(let i=0;i<COMPOUNDS.length;i++)for(let j=i+1;j<COMPOUNDS.length;j++){const [a,b]=COMPOUNDS[i],[c,d]=COMPOUNDS[j];if(new Set([a,b,c,d]).size<4)continue;if(acc(a,d)&&acc(c,b))QUADS.push([i,j]);else if(acc(a,c)&&acc(b,d))QUADS.push([i,j])}
+function matchings(words){const out=[];const rec=(rest,cur)=>{if(!rest.length){out.push(cur.slice());return}const [w,...r]=rest;for(let i=0;i<r.length;i++)if(acc(w,r[i])){cur.push([w,r[i]]);rec(r.filter((_,j)=>j!==i),cur);cur.pop()}};rec(words,[]);return out}
+const N4=[[1,0],[-1,0],[0,1],[0,-1]];
+function routable(n,pos,blocked,pairs,budget={left:60000}){
+  // pos: word->[r,c]; blocked: Set of "r,c" (rocks + words); returns paths or null (or "budget")
+  const used=new Set(),order=pairs.slice().sort((p,q)=>{const d=x=>Math.abs(pos[x[0]][0]-pos[x[1]][0])+Math.abs(pos[x[0]][1]-pos[x[1]][1]);return d(p)-d(q)});
+  const paths=[];
+  const route=i=>{
+    if(i===order.length)return true;
+    const [a,b]=order[i],[tr,tc]=pos[b],path=[pos[a]];
+    const dfs=(r,c)=>{
+      if(--budget.left<0)return false;
+      for(const [dr,dc] of N4){const nr=r+dr,nc=c+dc;if(nr===tr&&nc===tc){path.push([nr,nc]);paths[i]=path.slice();if(route(i+1))return true;path.pop();continue}
+        const k=nr+","+nc;if(nr<0||nc<0||nr>=n||nc>=n||blocked.has(k)||used.has(k))continue;
+        used.add(k);path.push([nr,nc]);if(dfs(nr,nc))return true;path.pop();used.delete(k)}
+      return false};
+    return dfs(...pos[a]);
+  };
+  const ok=route(0);if(budget.left<0)return "budget";return ok?order.map((p,i)=>({pair:p,path:paths[i]})):null;
+}
+function generate(seed,n,nPairs,rocks){
+  const R=rng(seed);
+  for(let t=0;t<4000;t++){
+    const [i,j]=QUADS[Math.floor(R()*QUADS.length)];let sol=[COMPOUNDS[i],COMPOUNDS[j]];
+    const used=new Set(sol.flat());
+    for(let g=0;g<200&&sol.length<nPairs;g++){const p=COMPOUNDS[Math.floor(R()*COMPOUNDS.length)];if(!used.has(p[0])&&!used.has(p[1])){sol.push(p);used.add(p[0]);used.add(p[1])}}
+    if(sol.length<nPairs)continue;
+    const words=[...used],ms=matchings(words);if(ms.length<2)continue;
+    const cells=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++)cells.push([r,c]);
+    cells.sort(()=>R()-.5);const pos={};words.forEach((w,k)=>pos[w]=cells[k]);
+    const rockCells=cells.slice(words.length,words.length+rocks);
+    const blocked=new Set([...words.map(w=>pos[w].join(",")),...rockCells.map(x=>x.join(","))]);
+    const key=m=>m.map(p=>p.slice().sort().join("+")).sort().join(",");
+    const solKey=key(sol);let solPaths=null,bad=false;
+    for(const m of ms){const r=routable(n,pos,blocked,m);if(r==="budget"){bad=true;break}
+      if(key(m)===solKey){if(!r){bad=true;break}solPaths=r}else if(r){bad=true;break}}
+    if(bad||!solPaths)continue;
+    // no freebies: partners never start next to each other
+    if(sol.some(([a,b])=>Math.abs(pos[a][0]-pos[b][0])+Math.abs(pos[a][1]-pos[b][1])<2))continue;
+    return {n,words:words.map(w=>({w,r:pos[w][0],c:pos[w][1]})),rocks:rockCells,sol:sol.map(p=>[p[0],p[1]]),paths:solPaths,alts:ms.length-1};
+  }
+  return null;
+}
+const PLAN=[[4,2,2],[5,3,3],[5,3,3],[5,4,2],[5,4,2],[6,4,4],[6,4,4],[6,5,3]];
+const COLORS=["#ff7a3d","#3aa8e8","#9b5de5","#2fae5a","#f2b705","#e8457c"];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem("wl_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("wl_"+k,JSON.stringify(v))}catch(e){}}};
+let level=store.get("level",1),hints=store.get("hints",3),L,links,drag=null,wordAt,rockSet,cellEls,svg;
+const key=(r,c)=>r+","+c;
+let AC=null;function tone(f,d=.09,v=.08,type="sine"){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+const STEPS=[523,587,659,784,880,988,1047,1175,1319,1568];
+
+function build(){
+  const [n,p,r]=PLAN[Math.min(level,PLAN.length)-1];
+  let s=level*7919;L=null;while(!L)L=generate(s++,n,p,r);
+  wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
+  links=[];drag=null;
+  const g=$("grid");g.innerHTML="";g.style.gridTemplateColumns=`repeat(${n},1fr)`;cellEls=[];
+  for(let rr=0;rr<n;rr++)for(let cc=0;cc<n;cc++){const d=document.createElement("div");d.className="cell";const k=key(rr,cc);
+    if(rockSet.has(k))d.classList.add("rock");
+    if(wordAt.has(k)){const w=L.words[wordAt.get(k)].w;d.classList.add("word");d.textContent=w;d.dataset.len=w.length}
+    g.appendChild(d);cellEls.push(d)}
+  svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","paths");svg.setAttribute("viewBox",`0 0 ${n} ${n}`);svg.setAttribute("preserveAspectRatio","none");g.appendChild(svg);
+  $("lvl").textContent="Level "+level;$("msg").textContent="";fit();render();
+}
+function fit(){const g=$("grid");if(!L||!g.firstChild)return;const w=g.firstChild.getBoundingClientRect().width;
+  cellEls.forEach(d=>{if(d.dataset.len){const len=+d.dataset.len;d.style.fontSize=Math.min(w*.34,w*1.55/len)+"px"}})}
+new ResizeObserver(fit).observe($("grid"));
+const el=(r,c)=>cellEls[r*L.n+c];
+function occupied(){const m=new Map();links.forEach((l,i)=>l.cells.forEach(([r,c])=>m.set(key(r,c),i)));return m}
+function pt([r,c]){// map cell to svg coords accounting for the 4px gaps via measured positions
+  const g=$("grid").getBoundingClientRect(),b=el(r,c).getBoundingClientRect();
+  return [((b.left+b.width/2-g.left)/g.width*L.n).toFixed(3),((b.top+b.height/2-g.top)/g.height*L.n).toFixed(3)]}
+function line(cells,color,cls){const p=document.createElementNS("http://www.w3.org/2000/svg","polyline");p.setAttribute("points",cells.map(c=>pt(c).join(",")).join(" "));
+  p.setAttribute("stroke",color);p.setAttribute("stroke-width",cls?".12":".34");if(cls)p.setAttribute("class",cls);svg.appendChild(p);return p}
+function render(){
+  svg.innerHTML="";const used=new Set();
+  links.forEach(l=>{line(l.cells,l.color);used.add(l.a);used.add(l.b)});
+  if(drag)line(drag.cells,drag.color).setAttribute("opacity",".85");
+  L.words.forEach((w,i)=>{const d=el(w.r,w.c),lk=links.find(l=>l.a===i||l.b===i);d.classList.toggle("linked",!!lk);d.style.background=lk?lk.color:"";d.classList.toggle("active",!!drag&&drag.a===i)});
+  $("found").innerHTML=links.map(l=>`<span class="chip" style="background:${l.color}">${l.word}</span>`).join("");
+}
+function cellFrom(e){const g=$("grid").getBoundingClientRect();const c=Math.floor((e.clientX-g.left)/g.width*L.n),r=Math.floor((e.clientY-g.top)/g.height*L.n);
+  return r<0||c<0||r>=L.n||c>=L.n?null:[r,c]}
+function freeColor(){const usedC=new Set(links.map(l=>l.color));return COLORS.find(c=>!usedC.has(c))||COLORS[links.length%COLORS.length]}
+function removeLinkAt(k){const o=occupied();if(o.has(k)){links.splice(o.get(k),1);tone(330,.12,.06,"triangle");render();return true}return false}
+
+const g=$("grid");
+g.addEventListener("pointerdown",e=>{if(!L||$("winbox"))return;const rc=cellFrom(e);if(!rc)return;const k=key(...rc);
+  if(wordAt.has(k)){const i=wordAt.get(k);const li=links.findIndex(l=>l.a===i||l.b===i);if(li>=0){links.splice(li,1);tone(330,.12,.06,"triangle")}
+    drag={a:i,cells:[rc],color:freeColor(),moved:false};g.setPointerCapture(e.pointerId);tone(STEPS[0]);render();return}
+  removeLinkAt(k)});
+g.addEventListener("pointermove",e=>{if(!drag)return;const rc=cellFrom(e);if(!rc)return;
+  const cells=drag.cells,last=cells[cells.length-1];if(rc[0]===last[0]&&rc[1]===last[1])return;
+  // walk toward the pointer one step at a time so fast drags still work
+  let guard=12;while(guard--){const lst=drag.cells[drag.cells.length-1];if(lst[0]===rc[0]&&lst[1]===rc[1])break;
+    const dr=Math.sign(rc[0]-lst[0]),dc=Math.sign(rc[1]-lst[1]);
+    const opts=Math.abs(rc[0]-lst[0])>=Math.abs(rc[1]-lst[1])?[[dr,0],[0,dc]]:[[0,dc],[dr,0]];
+    let moved=false;for(const [a,b] of opts){if(!a&&!b)continue;if(step([lst[0]+a,lst[1]+b])){moved=true;break}}
+    if(!moved||!drag)break}
+  if(drag)render()});
+function step(nx){const cells=drag.cells,k=key(...nx);
+  const idx=cells.findIndex(c=>c[0]===nx[0]&&c[1]===nx[1]);
+  if(idx>=0){cells.length=idx+1;tone(STEPS[Math.min(idx,9)],.05,.04);return true}// backtrack
+  if(rockSet.has(k)||occupied().has(k))return false;
+  if(wordAt.has(k)){const b=wordAt.get(k);if(b===drag.a)return false;cells.push(nx);finish(b);return false}
+  cells.push(nx);drag.moved=true;tone(STEPS[Math.min(cells.length-1,9)],.06,.05);return true}
+function finish(b){const a=drag.a,wa=L.words[a].w,wb=L.words[b].w,word=acc(wa,wb);
+  if(word){links.push({a,b,cells:drag.cells.slice(),color:drag.color,word});drag=null;
+    [784,988,1175].forEach((f,i)=>setTimeout(()=>tone(f,.18,.07,"triangle"),i*70));$("msg").textContent="";render();
+    if(links.length===L.words.length/2)setTimeout(win,450);
+    else if(!anyRoute())$("msg").textContent="Hmm, the words left can't all be linked now. Tap a path to undo it.";}
+  else{const da=el(L.words[a].r,L.words[a].c),db=el(L.words[b].r,L.words[b].c);[da,db].forEach(d=>{d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong")});
+    tone(180,.25,.09,"sawtooth");$("msg").textContent=`"${wa}${wb}" isn't a word`;drag=null;render()}}
+g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end);
+function end(){if(drag){drag=null;render()}}
+function anyRoute(){// can the unlinked words still be paired and routed? (quick check)
+  const linked=new Set(links.flatMap(l=>[l.a,l.b])),rest=L.words.map((w,i)=>i).filter(i=>!linked.has(i));
+  if(!rest.length)return true;const names=rest.map(i=>L.words[i].w),ms=matchings(names);if(!ms.length)return false;
+  const pos={};rest.forEach(i=>pos[L.words[i].w]=[L.words[i].r,L.words[i].c]);
+  const blocked=new Set([...L.words.map(w=>key(w.r,w.c)),...rockSet,...occupied().keys()]);
+  return ms.some(m=>{const r=routable(L.n,pos,blocked,m,{left:20000});return r&&r!=="budget"||r==="budget"})}
+
+function win(){hints++;store.set("hints",hints);$("hc").textContent=hints;
+  [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>tone(f,.25,.07,"triangle"),i*110));
+  const w=document.createElement("div");w.className="win";w.id="winbox";
+  w.innerHTML=`<div><h2>Linked!</h2><p>${links.map(l=>l.word).join(" · ")}</p><p>+1 hint</p><button class="main" id="next">Next level</button></div>`;
+  document.body.appendChild(w);$("next").onclick=()=>{w.remove();level++;store.set("level",level);build()};$("next").focus()}
+$("reset").onclick=()=>{links=[];drag=null;$("msg").textContent="";render()};
+$("skip").onclick=()=>{level++;store.set("level",level);build()};
+$("hint").onclick=()=>{
+  if(hints<=0){$("msg").textContent="No hints left. (Watch an ad: +1 hint, placeholder)";return}
+  // first remove any link that isn't in the solution, else show the next solution path
+  const solKey=new Set(L.sol.map(p=>p.slice().sort().join("+")));
+  const bad=links.findIndex(l=>!solKey.has([L.words[l.a].w,L.words[l.b].w].sort().join("+")));
+  hints--;store.set("hints",hints);$("hc").textContent=hints;
+  if(bad>=0){const l=links[bad];links.splice(bad,1);render();$("msg").textContent=`"${l.word}" is a real word, but it isn't part of the answer.`;return}
+  const done=new Set(links.map(l=>[L.words[l.a].w,L.words[l.b].w].sort().join("+")));
+  const sp=L.paths.find(p=>!done.has(p.pair.slice().sort().join("+")));if(!sp)return;
+  const gl=line(sp.path,"#fff","ghost");setTimeout(()=>gl.remove(),3000);
+  sp.pair.forEach(w=>{const x=L.words.find(o=>o.w===w),d=el(x.r,x.c);d.classList.remove("hint");void d.offsetWidth;d.classList.add("hint")});
+  $("msg").textContent=`Try ${sp.pair[0].toUpperCase()} + ${sp.pair[1].toUpperCase()}`};
+$("hc").textContent=hints;
+build();
+</script>
+</body>
+</html>
