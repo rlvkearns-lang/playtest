@@ -124,21 +124,80 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 .demo{display:inline-flex;gap:6px;align-items:center;margin:6px 0}
 .demo span{background:#fff;border-radius:10px;padding:6px 10px;font-weight:700;box-shadow:0 3px 0 rgba(0,0,0,.15);position:relative}
 @media(prefers-reduced-motion:reduce){.word.wrong,.word.hint,.chip{animation:none}}
+body{font-family:var(--font);color:var(--ink);margin:0}
+main{height:100vh;height:100dvh;padding:clamp(8px,2.2vh,20px) clamp(10px,3.2vw,18px) max(6px,env(safe-area-inset-bottom));gap:clamp(4px,1vh,10px);max-width:540px;justify-content:center}
+main>*{flex:none}
+.topR{gap:5px}.top{gap:2px}
+h1{display:flex;align-items:center;gap:7px;letter-spacing:-1.2px;font-size:clamp(21px,6.6vw,31px)}
+.logo{width:1.12em;height:1.12em}
+.lvl{font-size:14px;padding:5px 9px;white-space:nowrap;box-shadow:none}
+button{font-family:inherit;font-weight:700}
+.gear{display:grid;place-items:center;min-height:39px;width:39px;box-shadow:none}
+.gear svg,.btns svg{width:20px;height:20px;pointer-events:none}
+.stagebar{margin:4px 0 2px;gap:14px}
+.league{font-size:13px;padding:4px 9px;box-shadow:none;text-shadow:0 1px 3px #0006}
+.sp{height:7px}.pipsbar{padding-top:8px}
+.sp.cur{background:var(--accent);box-shadow:0 0 0 1px currentColor}
+.typesHead{display:none}
+.types,.types.compact{display:flex;flex-flow:row wrap;justify-content:center;gap:5px}
+.types .type,.types.compact .type{display:flex;padding:5px 7px;gap:4px;font-weight:600;font-size:12px;white-space:nowrap;box-shadow:none}
+.types .type b,.types.compact .type b{min-width:18px;height:18px;font-size:13px;padding:0 3px}
+.type span{display:none}
+.tag.hard,.tag.expert{font-size:12px;letter-spacing:.16em;margin:0;color:inherit}
+.arena{min-height:0;flex:1 1 auto;display:grid;place-items:center;container-type:size;width:100%;max-height:555px}
+#boardBox{width:min(100cqw,100cqh);max-width:100%!important;margin:0;box-sizing:border-box;padding:clamp(4px,1.45vw,9px)}
+#grid{gap:clamp(2px,.7vw,4px);aspect-ratio:1;grid-auto-rows:1fr}
+.cell{min-height:0;aspect-ratio:auto}
+.word{padding:0;letter-spacing:-.025em}
+.word .t{display:block;white-space:nowrap;min-width:max-content;transform-origin:center;font-variant-ligatures:none}
+.pips{top:8%;gap:2px}.pips i{width:5px;height:5px}
+.found{flex-wrap:nowrap;min-height:0;height:24px;overflow-x:auto;align-items:center;justify-content:flex-start;scrollbar-width:none}
+.chip{white-space:nowrap;flex:none;font-size:12px;line-height:20px;padding:1px 9px}
+.chip:first-child{margin-left:auto}.chip:last-child{margin-right:auto}
+.msg{font-size:13px;height:36px;min-height:0;line-height:16px;display:flex;justify-content:center;align-items:center;gap:5px}
+.msg button{font-size:12px;min-height:32px;padding:0 6px;margin:0!important}
+.btns{flex-wrap:nowrap;gap:8px}
+.btns button{display:flex;justify-content:center;align-items:center;flex:1;padding:0 4px;font-size:15px;white-space:nowrap;min-height:46px}
+.btns svg{margin-right:5px;width:17px}
+main>button{min-height:28px;font-size:12px!important;opacity:.82}
+.win{backdrop-filter:blur(7px);padding:14px}
+.win>div{width:min(100%,350px);max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+.win:not(.settings,.map) h2{font-size:34px;letter-spacing:-1px}
+.win:not(.settings,.map) .main{width:100%;margin-top:10px}
+.win:not(.settings,.map,.warn) h2:before{content:'✦';display:block;font:32px/1.5 system-ui;color:var(--accent)}
+dialog button{background:#282540;color:white}
+@media(max-height:740px){main{gap:4px;padding-top:5px}.types .type,.types.compact .type{padding:2px 5px}.stagebar{margin:1px 0}.found{height:21px}.msg{height:31px}.btns button{min-height:42px}}
+@media(max-width:360px){.logo{display:none}.gear{width:34px}.types .type,.types.compact .type{font-size:11px}.btns button{font-size:13px}.lvl{font-size:12px}.btns svg{display:none}}
+@media(max-height:620px){.found:empty,.msg:empty{display:none}main{gap:3px}.types .type,.types.compact .type{padding:1px 3px;font-size:11px}.stagebar{margin:0}.msg{font-size:12px}.tag{line-height:1}}
+:root{--font:Fredoka,"Arial Rounded MT Bold",system-ui,sans-serif;--ink:#322057;--card:#fff9ed;--accent:#ff5a40}
+h1{font-size:clamp(21px,7vw,33px);transform:rotate(-3deg);text-shadow:0 2px white}
+.logo{color:#ee472f}.lvl,.gear{background:#fff9ed;box-shadow:0 3px #e4a87f}
+.types .type{background:#fff9ed;border-radius:13px;box-shadow:0 2px #b2473026}
+.types .type b{background:#dc3e22;color:white}.types .type:nth-child(2) b{background:#006fc4}.types .type:nth-child(3) b{background:#007957}.types .type:nth-child(4) b{background:#8543c8}
+#boardBox{border-radius:20px;box-shadow:0 5px #291652,0 11px 18px #6f285133,inset 0 2px #fff4}
+.cell{border-radius:21%;box-shadow:inset 0 2px 3px #1c094633}.word{box-shadow:inset 0 -3px #d8b9a4,0 2px #281655,inset 0 2px white}.word.done{box-shadow:inset 0 -3px #0002,0 2px #281655}
+.btns button,.win button.main{border-radius:16px;background:#fff9ed;box-shadow:0 4px #d79c7c}
+#hint,.win button.main{background:#ffda43;color:#362053;box-shadow:0 4px #d47c15}
+.btns button:active{transform:translateY(2px)}
+.win>div{border:4px solid white;border-radius:28px;background:linear-gradient(#fff0cf,#fffaf0);box-shadow:0 8px #e1a77f}
+.win:not(.settings,.map) h2{color:#6338b6;transform:rotate(-3deg)}
+.win:not(.settings,.map,.warn) h2:before{content:"✦ ★ ✦";color:#ff8b26}
+@media(max-width:355px){h1 .logo{display:none}}
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><h1>Linktionary</h1><div class="topR"><span class="lvl" id="lvl">Level 1</span><button class="gear" id="mapBtn" aria-label="Leagues">🏆</button><button class="gear" id="gear" aria-label="Settings">⚙</button></div></div>
+  <div class="top"><h1><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M3 9Q2 4 7 4H12Q16 4 16 9V11M21 15Q22 20 17 20H12Q8 20 8 15V13M3 9Q3 14 8 14H16Q21 14 21 9M9 2V6M14 18V22"/></svg>Linktionary</h1><div class="topR"><span class="lvl" id="lvl">Level 1</span><button class="gear" id="mapBtn" aria-label="Leagues"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M6 3H18V8C18 17 6 17 6 8ZM6 5H2Q2 11 7 11M18 5H22Q22 11 17 11M12 15V20M7 21H17"/></svg></button><button class="gear" id="gear" aria-label="Settings"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M3 7H7M11 7H21M3 17H13M17 17H21M7 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M13 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></svg></button></div></div>
   <div class="stagebar"><span class="league" id="league"></span><div class="pipsbar" id="pipsbar"></div></div>
   <div class="typesHead" id="typesHead"></div>
   <div class="types" id="types" aria-label="links on this board"></div>
   <div class="tag" id="tag"></div>
-  <div class="board" id="boardBox"><div id="grid" aria-label="puzzle board"></div></div>
+  <div class="arena"><div class="board" id="boardBox"><div id="grid" aria-label="puzzle board"></div></div></div>
   <div class="found" id="found" aria-live="polite"></div>
   <div class="msg" id="msg" aria-live="polite"></div>
   <div class="btns">
-    <button id="hint">Hint (<span id="hc">3</span>)</button>
-    <button id="reset">Reset</button>
+    <button id="hint"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M9 18H15M10 21H14M9 15C9 13 5 12 5 8A7 7 0 1 1 19 8C19 12 15 13 15 15Z"/></svg>Hint (<span id="hc">3</span>)</button>
+    <button id="reset"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M4 4V10H10M4 10A8 8 0 1 1 5 17"/></svg>Reset</button>
     <button id="skip">Skip level</button>
   </div>
 </main>
@@ -407,7 +466,7 @@ const STAGES=20,stageOf=lv=>Math.floor((lv-1)/10)%STAGES,posOf=lv=>(lv-1)%10;
 const stageName=s=>LEAGUES[Math.floor(s/4)][0]+" "+TIERS[s%4];
 let cleared=store.get("cleared",[]);
 // board colours: Classic, plus one unlocked by each Expert
-const THEMES=[["Classic","#3b3552","#4a4366","#453e5f","linear-gradient(#ffe7c7,#fff4e4 45%,#ffe0d0)"],
+const THEMES=[["Pop", "#493081", "#6248a0", "#594095", "linear-gradient(160deg,#ffdda8,#fff1da 46%,#ffc6bb)"],
   ["Dusk Rose","#4a2f45","#5c3b56","#563651","linear-gradient(#ffe3ea,#fff3f5)"],["Deep Sea","#1f3b57","#2b4c6d","#284766","linear-gradient(#dff0ff,#f3f9ff)"],
   ["Forest","#2c4434","#3a5644","#36503f","linear-gradient(#e6f4dc,#f5fbef)"],["Ember","#4a2a22","#5e382d","#57332a","linear-gradient(#ffe2cc,#fff2e6)"],
   ["Slate","#343a46","#444b59","#3f4653","linear-gradient(#e9edf2,#f6f8fa)"],["Plum","#3e2a55","#4f376b","#4a3365","linear-gradient(#efe3ff,#f9f3ff)"],
@@ -420,7 +479,7 @@ const THEMES=[["Classic","#3b3552","#4a4366","#453e5f","linear-gradient(#ffe7c7,
   ["Gold Leaf","#4a3b14","#5e4b1c","#574619","linear-gradient(#fff1c9,#fff9e6)"],["Diamond","#22314f","#2f4268","#2b3d60","linear-gradient(135deg,#e8f6ff,#f6efff,#e8fff8)"]];
 const themeUnlocked=i=>i===0||cleared.includes(i-1);
 function applyTheme(){const t=THEMES[settings.theme]||THEMES[0],r=document.documentElement.style;
-  r.setProperty("--board",t[1]);r.setProperty("--cell",t[2]);r.setProperty("--cell2",t[3]);document.body.style.background=t[4]}
+  r.setProperty("--board",t[1]);r.setProperty("--cell",t[2]);r.setProperty("--cell2",t[3]);document.body.style.background=t[4];document.body.style.color=settings.theme?"var(--ink)":""}
 if(!(settings.theme>=0&&themeUnlocked(settings.theme)))settings.theme=0;applyTheme();
 // hints: one for every HINT_EVERY levels won
 const HINT_EVERY=5;let wins=store.get("wins",0);
@@ -454,7 +513,7 @@ function build(){
     g.appendChild(d);cellEls.push(d)}
   svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","paths");svg.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);svg.setAttribute("preserveAspectRatio","none");g.appendChild(svg);
   fx=document.createElementNS("http://www.w3.org/2000/svg","svg");fx.setAttribute("class","fx");fx.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);fx.setAttribute("preserveAspectRatio","none");g.appendChild(fx);
-  $("lvl").textContent="Level "+level;$("msg").textContent="";sizeBoard();fit();render();
+  $("lvl").textContent="Level "+level;$("msg").textContent="";fit();render();
   const nt=newThings(level);if(nt.length&&!store.get("intro"+level,false)){store.set("intro"+level,true);intro(nt)}
   else if((L.kind==="hard"||L.kind==="expert")&&!store.get("warn"+level,false)){store.set("warn"+level,true);warn(L.kind)}
 }
@@ -475,12 +534,15 @@ function intro(things){const w=document.createElement("div");w.className="win";w
   w.innerHTML=`<div><h2>New!</h2>${things.map(part).join("")}<button class="main" id="ok">Got it</button></div>`;
   document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
 // keep the whole board and the buttons under it on screen without scrolling
-function sizeBoard(){const b=$("boardBox");b.style.maxWidth="";const top=b.getBoundingClientRect().top+window.scrollY;
-  const room=window.innerHeight-top-140;b.style.maxWidth=Math.max(280,room)+"px"}
-window.addEventListener("resize",()=>{if(L){sizeBoard();render()}});
-function fit(){const g=$("grid");if(!L||!g.firstChild)return;const w=g.firstChild.getBoundingClientRect().width;
-  cellEls.forEach(d=>{if(d.dataset.len){const len=+d.dataset.len;d.style.fontSize=Math.min(w*.32,w*1.5/len)+"px"}})}
-new ResizeObserver(fit).observe($("grid"));
+function fit(){
+  if(!L || !cellEls?.length)return;
+  const words=cellEls.filter(d=>d.dataset.len);
+  const width=cellEls[0].offsetWidth,base=Math.min(21,Math.max(11,width*.32));
+  for(const d of words){d.style.fontSize=base+"px";const t=d.querySelector(".t");t.style.transform="";
+    const over=t.offsetWidth/Math.max(1,width-6);if(over>1)d.style.fontSize=Math.max(7,base/over)+"px"}
+}
+new ResizeObserver(()=>{fit();if(svg)render()}).observe($("grid"));
+document.fonts.ready.then(fit);
 const el=(r,c)=>cellEls[r*L.n+c];
 function occupied(){const m=new Map();links.forEach((l,i)=>l.cells.forEach(([r,c])=>m.set(key(r,c),i)));return m}
 function pt([r,c]){const g=$("grid").getBoundingClientRect(),b=el(r,c).getBoundingClientRect();
