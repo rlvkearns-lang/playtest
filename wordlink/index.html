@@ -272,7 +272,9 @@ const store={get(k,d){try{const v=localStorage.getItem("wl2_"+k);return v==null?
 let level=store.get("level",1),hints=store.get("hints",3),L,links,drag=null,wordAt,rockSet,cellEls,svg;
 const key=(r,c)=>r+","+c;
 // settings: sound on/off and which sound set, vibration, and (for comparing) how blocked squares look
-const settings=Object.assign({sound:true,set:"beeps",vibe:true,rock:"blob"},store.get("settings",{}));
+const settings=Object.assign({sound:true,set:"beeps",vibe:true,rock:"stripes"},store.get("settings",{}));
+// stripes became the default look: move everyone onto it once, after that their own pick stays
+if(!store.get("rockV2",false)){settings.rock="stripes";store.set("rockV2",true);store.set("settings",settings)}
 const svgURL=inner=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>${inner}</svg>`)}") center/contain no-repeat`;
 const STRIPES="repeating-linear-gradient(45deg,#2b2640 0 6px,#332d4a 6px 12px)";
 // each look: the square's background and the drawing on it (null = none)
