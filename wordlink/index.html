@@ -141,7 +141,7 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
     <button id="reset">Reset</button>
     <button id="skip">Skip level</button>
   </div>
-  <p class="how">Drag from a word to another word it links with. Only the link types shown above count on this board. Paths can't cross. Every word must be linked, and words with two dots need two links. Some words have more than one possible partner, but only one way of linking them all fits on the board.</p>
+  <p class="how">Drag to link words. Paths can't cross. Link every word. Two dots = two links.</p>
 </main>
 <script src="../playtest.js"></script>
 <script>
@@ -444,7 +444,7 @@ function build(){
   stageUI();
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
   links=[];drag=null;
-  $("typesHead").innerHTML=L.types.length>1?`<em>${L.types.length} kinds</em> of link on this board. Any of them count:`:"Links on this board:";
+  $("typesHead").innerHTML=L.types.length>1?`<em>${L.types.length} kinds</em> of link:`:"Link type:";
   $("types").innerHTML=[...L.types].map(t=>`<div class="type"><b>${TYPES[t].sym}</b><div>${TYPES[t].name}<span>${TYPES[t].ex}</span></div></div>`).join("")+
     (L.chains?`<div class="type"><b>●●</b><div>Needs 2 links<span>SUN→LIGHT→HOUSE</span></div></div>`:"");
   $("types").classList.toggle("compact",L.n>=7);
@@ -466,8 +466,8 @@ function stageUI(){const s=stageOf(level),p=posOf(level),lg=LEAGUES[Math.floor(s
   $("tag").className="tag"+(k?" "+k:"");$("tag").textContent=k==="hard"?"HARD LEVEL":k==="expert"?"★ EXPERT LEVEL ★":"";
   $("skip").disabled=L.kind==="expert";$("skip").style.opacity=L.kind==="expert"?.45:""}
 function warn(kind){const w=document.createElement("div");w.className="win warn "+kind;w.id="winbox";const s=stageOf(level);
-  w.innerHTML=kind==="hard"?`<div><div class="icon">🔥</div><h2>Hard level</h2><p>This one's a real step up from the levels around it. More words that could pair up more than one way. Take your time.</p><button class="main" id="ok">I'm ready</button></div>`
-    :`<div><div class="icon">★</div><h2>Expert level</h2><p>The big one: a large board with lots of words and plenty of tempting wrong pairings. Settle in, like a Sunday crossword.</p><p><b>No skipping.</b> Hints still work. Beat it to clear ${stageName(s)}, earn 3 hints and unlock a new board colour.</p><button class="main" id="ok">Let's go</button></div>`;
+  w.innerHTML=kind==="hard"?`<div><div class="icon">🔥</div><h2>Hard level</h2><p>Tougher than usual.</p><button class="main" id="ok">I'm ready</button></div>`
+    :`<div><div class="icon">★</div><h2>Expert level</h2><p>Big board. No skipping.</p><p>Win: +3 hints and a new colour.</p><button class="main" id="ok">Let's go</button></div>`;
   document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
 function intro(things){const w=document.createElement("div");w.className="win";w.id="winbox";
   const part=x=>x.mix?`<div class="big">Mixed boards</div><p>One board can use <b>more than one kind of link</b>. Any kind shown at the top counts.</p><div class="mixdemo">${[...L.types].map(t=>{const e=TYPES[t].ex.split(" ");return `<div><span>${e[0]}</span><b style="background:#ff7a3d">${TYPES[t].sym}</b><span>${e.slice(2).join(" ")}</span></div>`}).join("")}</div><p>…all on the same board.</p>`
@@ -588,7 +588,7 @@ $("reset").onclick=()=>{session.end("reset");build()};
 function offerHint(){logE("ad_offer");session.offer($("msg"),"+1 hint",()=>{logE("ad_watched");hints++;store.set("hints",hints);$("hc").textContent=hints;$("msg").textContent="Hint added"})}
 let skipArmed=null;
 $("skip").onclick=()=>{
-  if(L.kind==="expert"){$("msg").textContent="No skipping Expert levels. Hints still work.";return}
+  if(L.kind==="expert"){$("msg").textContent="Can't skip Experts.";return}
   if(hints<1){if($("msg").querySelector("button"))return;$("msg").textContent=`Skipping costs a hint. You earn one every ${HINT_EVERY} levels you finish.`;offerHint();return}
   if(!skipArmed){$("skip").textContent="Skip for 1 hint?";skipArmed=setTimeout(()=>{skipArmed=null;$("skip").textContent="Skip level"},3000);return}
   clearTimeout(skipArmed);skipArmed=null;$("skip").textContent="Skip level";
@@ -644,7 +644,7 @@ $("gear").onclick=openSettings;
 function openMap(){const w=document.createElement("div");w.className="win map";w.id="winbox";const now=stageOf(level);
   w.innerHTML=`<div><h2>Leagues</h2>${LEAGUES.map(([name,col],li)=>`<div class="lg" style="color:${col}">${name}</div><div class="tiers">${TIERS.map((t,ti)=>{const s=li*4+ti,c=cleared.includes(s);
     return `<div class="tier${c?" cleared":s===now?" now":""}">${t}<small>${c?"✓ cleared":s===now?`${posOf(level)}/10`:s<now?"skipped past":"🔒"}</small></div>`}).join("")}</div>`).join("")}
-    <p style="font-size:14px;opacity:.75">Each stage is 10 levels: a Hard level at 5, an Expert at 10. Beat the Expert to clear the stage.</p>
+    <p style="font-size:14px;opacity:.75">Beat the Expert to clear a stage.</p>
     <button class="main" id="mDone">Close</button></div>`;
   document.body.appendChild(w);const close=()=>w.remove();$("mDone").onclick=close;w.onclick=e=>{if(e.target===w)close()}}
 $("mapBtn").onclick=openMap;
