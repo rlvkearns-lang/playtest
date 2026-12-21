@@ -55,6 +55,19 @@ button.main{background:#ff7a3d;color:#fff;box-shadow:0 3px 0 #c24d17}
 button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 .msg{min-height:24px;text-align:center}
 .how{font-size:15px;opacity:.85;margin:0}
+.gear{background:#fff;border:0;border-radius:999px;width:40px;height:40px;font-size:20px;box-shadow:0 3px 0 rgba(0,0,0,.12);cursor:pointer;padding:0}
+.topR{display:flex;gap:8px;align-items:center}
+.win.settings>div{text-align:left;max-width:360px;width:100%}
+.settings h2{text-align:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0;font-weight:600}
+.row small{display:block;font-weight:400;opacity:.7;font-size:13px}
+.row select{min-width:120px;font:inherit;padding:6px 8px;border-radius:10px;border:2px solid #ddd;background:#fff}
+.sw{appearance:none;width:50px;height:30px;border-radius:999px;background:#ccc;position:relative;cursor:pointer;flex:none;transition:background .15s}
+.sw:checked{background:#2fae5a}.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}.sw:checked::after{left:23px}
+.settings .main{width:100%;margin-top:8px}
+.rock-boulder .rock::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M14 70 Q10 44 30 30 Q46 16 64 24 Q86 30 88 54 Q92 76 70 82 L30 84 Q16 82 14 70Z' fill='%238c86a3' stroke='%233b3552' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M30 40 Q40 30 54 32' stroke='%23c9c3dc' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3Cpath d='M58 54 L66 64 L62 74' stroke='%233b3552' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;width:80%;height:80%;border-radius:0;box-shadow:none}
+.rock-hole .rock{background:#1a1626!important;box-shadow:inset 0 4px 8px rgba(0,0,0,.6)}
+.rock-hole .rock::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cellipse cx='50' cy='54' rx='36' ry='30' fill='%2314101f'/%3E%3Cellipse cx='50' cy='60' rx='30' ry='22' fill='%23000'/%3E%3Cpath d='M18 46 Q50 18 82 46' stroke='%236e6789' stroke-width='4' fill='none' opacity='.6'/%3E%3C/svg%3E") center/contain no-repeat;width:90%;height:90%;border-radius:0;box-shadow:none}
 .win{position:fixed;inset:0;background:rgba(40,25,40,.55);display:grid;place-items:center;z-index:9;padding:20px}
 .win>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
 .win h2{font-size:30px;margin:0 0 6px}
@@ -66,7 +79,7 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 </head>
 <body>
 <main>
-  <div class="top"><h1>Word Link</h1><span class="lvl" id="lvl">Level 1</span></div>
+  <div class="top"><h1>Word Link</h1><div class="topR"><span class="lvl" id="lvl">Level 1</span><button class="gear" id="gear" aria-label="Settings">⚙</button></div></div>
   <div class="typesHead" id="typesHead"></div>
   <div class="types" id="types" aria-label="links on this board"></div>
   <div class="board"><div id="grid" aria-label="puzzle board"></div></div>
@@ -81,6 +94,67 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 </main>
 <script src="../playtest.js"></script>
 <script>
+// Word Link sound sets, all made in the browser (no sound files).
+// Each set plays the same moments: start a line, each step, step back, link made (by link type),
+// unlink, wrong link, hint, win. The game and sounds.html share this file.
+const SFX=(()=>{
+  let AC=null,master=null;
+  const ctx=()=>{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.9;master.connect(AC.destination)}
+    if(AC.state==="suspended")AC.resume();return AC};
+  // one note: frequency, length, volume, wave, optional pitch slide target, start delay
+  function note(f,d=.1,v=.08,type="sine",{to=null,at=0,attack=.005}={}){
+    try{const a=ctx(),t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+      if(to)o.frequency.exponentialRampToValueAtTime(to,t+d*.8);
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+      o.connect(g).connect(master);o.start(t);o.stop(t+d+.02)}catch(e){}}
+  // a struck bar or bell: a main note plus quieter overtones
+  const struck=(f,d,v,parts,at=0)=>parts.forEach(([m,amp])=>note(f*m,d*(m===1?1:.5),v*amp,"sine",{at}));
+  // a short burst of filtered noise: clicks and taps
+  function noise(d=.03,v=.1,freq=2000,q=1,at=0){
+    try{const a=ctx(),t=a.currentTime+at,len=Math.ceil(a.sampleRate*d),b=a.createBuffer(1,len,a.sampleRate),ch=b.getChannelData(0);
+      for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len)**2;
+      const s=a.createBufferSource(),fl=a.createBiquadFilter(),g=a.createGain();s.buffer=b;fl.type="bandpass";fl.frequency.value=freq;fl.Q.value=q;g.gain.value=v;
+      s.connect(fl).connect(g).connect(master);s.start(t)}catch(e){}}
+  const MAJ=[523,587,659,784,880,988,1047,1175,1319,1568],PENTA=[523,587,659,784,880,1047,1175,1319,1568,1760];
+  const TYPE_NOTES={C:[0,4,7],S:[0,4,9],O:[0,3,7],P:[0,5,9]}; // a different chord for each link type
+  const semi=(f,n)=>f*2**(n/12);
+  const SETS={
+    beeps:{name:"Beeps",note:"What the game has now: plain electronic beeps.",
+      start:()=>note(MAJ[0]),step:i=>note(MAJ[Math.min(i,9)],.06,.05),back:i=>note(MAJ[Math.min(i,9)],.05,.04),
+      link:t=>[784,988,1175].forEach((f,i)=>note(f,.18,.07,"triangle",{at:i*.07})),unlink:()=>note(330,.12,.06,"triangle"),
+      wrong:()=>note(180,.25,.09,"sawtooth"),hint:()=>note(880,.2,.05,"triangle"),
+      win:()=>[523,659,784,1047,1319].forEach((f,i)=>note(f,.25,.07,"triangle",{at:i*.11}))},
+    marimba:{name:"Marimba",note:"Soft wooden notes on a five-note scale, so any run of steps sounds tuneful. Warm and calm.",
+      start:()=>struck(PENTA[0],.18,.09,[[1,1],[4,.12]]),step:i=>struck(PENTA[Math.min(i,9)],.16,.08,[[1,1],[4,.12]]),
+      back:i=>struck(PENTA[Math.min(i,9)]/2,.1,.05,[[1,1]]),
+      link:t=>TYPE_NOTES[t||"C"].forEach((n,i)=>struck(semi(523,n),.5,.09,[[1,1],[4,.1]],i*.06)),
+      unlink:()=>struck(262,.15,.07,[[1,1],[3,.1]]),wrong:()=>{struck(147,.22,.12,[[1,1]]);struck(139,.22,.1,[[1,1]],.09)},
+      hint:()=>[0,7,12].forEach((n,i)=>struck(semi(659,n),.3,.06,[[1,1],[4,.1]],i*.09)),
+      win:()=>[0,2,4,7,9,12,16].forEach((n,i)=>struck(semi(523,n),.45,.08,[[1,1],[4,.1]],i*.08))},
+    bubbles:{name:"Bubbles",note:"Little pops that bend upwards. Playful and bouncy.",
+      start:()=>note(300,.08,.08,"sine",{to:700}),step:i=>note(260+i*45,.07,.07,"sine",{to:520+i*90}),
+      back:i=>note(500+i*60,.06,.05,"sine",{to:260+i*30}),
+      link:t=>{const b={C:500,S:560,O:440,P:620}[t||"C"];[0,1,2].forEach(i=>note(b*(1+i*.25),.12,.08,"sine",{to:b*(1+i*.25)*2,at:i*.06}))},
+      unlink:()=>note(600,.12,.07,"sine",{to:250}),wrong:()=>{note(300,.18,.1,"square",{to:120});},
+      hint:()=>[0,1,2,3].forEach(i=>note(700+i*120,.08,.05,"sine",{to:1400+i*200,at:i*.05})),
+      win:()=>[0,1,2,3,4,5,6,7].forEach(i=>note(400+i*90,.1,.07,"sine",{to:900+i*180,at:i*.06}))},
+    chimes:{name:"Chimes",note:"Glassy bells that ring on a little. Bright and satisfying.",
+      start:()=>struck(MAJ[0]*2,.3,.05,[[1,1],[2.76,.3],[5.4,.1]]),step:i=>struck(MAJ[Math.min(i,9)]*2,.28,.045,[[1,1],[2.76,.25]]),
+      back:i=>note(MAJ[Math.min(i,9)],.06,.03,"sine"),
+      link:t=>TYPE_NOTES[t||"C"].forEach((n,i)=>struck(semi(1047,n),.9,.06,[[1,1],[2.76,.3],[5.4,.1]],i*.05)),
+      unlink:()=>struck(784,.2,.04,[[1,1],[2.76,.2]]),wrong:()=>{note(220,.12,.1,"triangle");note(208,.16,.1,"triangle",{at:.1})},
+      hint:()=>[0,4,7,12].forEach((n,i)=>struck(semi(1319,n),.6,.035,[[1,1],[2.76,.2]],i*.07)),
+      win:()=>[0,4,7,12,16,19,24].forEach((n,i)=>struck(semi(1047,n),1.1,.05,[[1,1],[2.76,.3],[5.4,.1]],i*.09))},
+    clicks:{name:"Clicks",note:"Quiet ticks and taps, like wooden pieces. Minimal; music only on a win.",
+      start:()=>noise(.03,.25,1800,2),step:i=>noise(.025,.22,1500+i*120,3),back:()=>noise(.02,.15,900,3),
+      link:t=>{noise(.05,.35,700,1.5);note({C:392,S:440,O:349,P:494}[t||"C"],.12,.05,"triangle",{at:.02})},
+      unlink:()=>noise(.04,.2,500,2),wrong:()=>{noise(.05,.35,250,1);noise(.05,.3,220,1,.09)},
+      hint:()=>{noise(.03,.2,2500,4);noise(.03,.2,3000,4,.08)},
+      win:()=>{[0,1,2].forEach(i=>noise(.03,.25,1500+i*500,3,i*.07));[0,4,7].forEach((n,i)=>note(semi(523,n),.5,.06,"triangle",{at:.25+i*.03}))}}
+  };
+  return {SETS,ctx};
+})();
+
 // Word Link generator core (shared by page and node test)
 const COMPOUNDS=`sun flower|sun light|sun fish|sun set|sun rise|sun shine|sun burn|sun day|star fish|star light|star dust|moon light|moon beam|moon walk|light house|light bulb|light year|fire fly|fire work|fire place|fire man|fire wood|fire light|fire house|house boat|house fly|house work|house hold|rain bow|rain coat|rain drop|rain fall|rain storm|rain water|snow ball|snow flake|snow man|snow fall|snow storm|water fall|water melon|water proof|foot ball|foot print|foot step|foot light|butter fly|butter cup|butter milk|tooth brush|tooth paste|tooth pick|hand shake|hand bag|hand book|book case|book mark|book worm|book shelf|book store|dog house|dog fish|cat fish|cat walk|cat nap|bee hive|sea shell|sea horse|sea food|sea side|sea weed|sea star|horse shoe|horse fly|horse power|gold fish|key board|key hole|bed room|bed time|bed rock|day light|day dream|day break|day time|pan cake|cup cake|cup board|pop corn|air plane|air port|air bag|eye ball|eye brow|eye lash|basket ball|base ball|hair brush|hair cut|news paper|paper work|bath room|bath tub|class room|mush room|back pack|back yard|back bone|grass hopper|jelly fish|sword fish|cow boy|play ground|play house|tree house|green house|night fall|night light|night mare|head light|head band|ear ring|finger print|life boat|life time|sail boat|rail way|high way|door bell|door way|wind mill|wind fall|thunder storm|black board|black bird|blue bird|blue berry|straw berry|honey bee|honey moon|card board|skate board|surf board|camp fire|wild fire|wild life|pine apple|pine cone|ice berg|cream cheese|cheese cake|time line|sky line|sky light|candle light|candle stick|drum stick|lip stick|chop stick|fish bowl|gold mine|land mark|land slide|rain forest|star ship|sun glasses|spot light|flash light|moon shine|air line|arm chair|back ground|bath robe|bed bug|blue print|boat house|body guard|book end|brain storm|bread crumb|break fast|brief case|bull dog|car pet|cart wheel|check mate|clock work|cook book|corn flake|cross word|door mat|down hill|draw bridge|drift wood|egg shell|eye sight|farm yard|fish hook|flag pole|fruit cake|gold smith|grand stand|grape fruit|ground hog|hair pin|half time|hall way|head ache|heart beat|hill side|home work|hot dog|ice box|jig saw|key note|lady bug|lamp post|life guard|lime light|lunch box|mail box|main land|match box|meat ball|milk shake|mouse trap|nut shell|oat meal|over coat|pass word|pea nut|pig tail|pin wheel|post card|pot hole|rattle snake|road block|rose bud|row boat|sand box|sand castle|saw dust|scare crow|sea gull|shoe lace|side walk|silver ware|slip knot|snap shot|soft ball|spear mint|stair case|stop watch|sweat shirt|table cloth|tea pot|text book|thumb nail|tip toe|tooth ache|under ground|up stairs|wall paper|wash cloth|watch dog|water slide|week end|wheel chair|wish bone|wood pecker|work shop|yard stick|zig zag|over time|out side|in side|up hill|back fire|black smith|cold front|dead line|down town|hand made|high chair|long bow|low land|left over|net work|old timer|over night|play time|short cut|sweet heart|top hat|white board|key chain|hand ball|hand stand|hand print|hand rail|hand brake|hand set|hand out|hand over|hand writing|foot path|foot wear|foot note|foot hill|foot stool|foot bridge|foot hold|foot work|foot rest|back ache|back door|back drop|back flip|back hand|back lash|back log|back side|back space|back stage|back track|back seat|back board|back stroke|back light|back pedal|air craft|air field|air lift|air mail|air strip|air tight|air way|air space|air time|air fare|air flow|air ship|air lock|water way|water front|water line|water mark|water shed|water side|water color|water works|water spout|water tight|water craft|head line|head lock|head land|head set|head gear|head rest|head count|head room|head wind|head board|head dress|head stone|head way|head strong|head master|play back|play book|play room|play pen|play list|play off|play thing|play mate|play group|work bench|work book|work load|work day|work force|work place|work out|work sheet|work space|work flow|work horse|work site|work station|work week|home town|home land|home sick|home made|home grown|home page|home owner|home room|home coming|home body|home maker|home bound|book shop|book seller|book keeper|note book|year book|guide book|song book|check book|scrap book|school book|story book|pocket book|sketch book|paper back|paper weight|paper boy|board walk|board room|card holder|post box|post code|post mark|post man|post master|mail man|mail bag|mail room|box car|sand paper|sand stone|sand bag|sand storm|sand bar|sand man|sand pit|sand bank|door step|door knob|door stop|door frame|door man|door keeper`.split("|").map(s=>s.split(" "));
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -194,8 +268,19 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("wl2_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("wl2_"+k,JSON.stringify(v))}catch(e){}}};
 let level=store.get("level",1),hints=store.get("hints",3),L,links,drag=null,wordAt,rockSet,cellEls,svg;
 const key=(r,c)=>r+","+c;
-let AC=null;function tone(f,d=.09,v=.08,type="sine"){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
-const STEPS=[523,587,659,784,880,988,1047,1175,1319,1568];
+// settings: sound on/off and which sound set, vibration, and (for comparing) how blocked squares look
+const settings=Object.assign({sound:true,set:"beeps",vibe:true,rock:"blob"},store.get("settings",{}));
+const saveSettings=()=>{store.set("settings",settings);document.body.className="rock-"+settings.rock};
+document.body.className="rock-"+settings.rock;
+function sfx(what,arg){if(!settings.sound)return;const set=SFX.SETS[settings.set]||SFX.SETS.beeps;try{set[what](arg)}catch(e){}}
+// phones that support it (Android browsers; iPhones only once this is a real app)
+function buzz(p){if(settings.vibe&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
+// what each level took, for "Send my results": time, wrong links, hints, and how it ended
+const stats=store.get("stats",{});let cur=null;
+function record(result){if(!cur)return;const s=Math.round((Date.now()-cur.t0)/1000);
+  stats[cur.lv]={r:result,s,w:cur.wrong,h:cur.hints};store.set("stats",stats);cur=null}
+// hints: one for every HINT_EVERY levels won
+const HINT_EVERY=5;let wins=store.get("wins",0);
 const deg=i=>links.filter(l=>l.a===i||l.b===i).length;
 const W=i=>L.words[i];
 
@@ -207,6 +292,7 @@ function newThings(lv){// what this level introduces compared with all earlier l
   const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});if(firstMix)out.push({mix:true});return lv===1?[]:out}
 function build(){
   document.querySelector('[data-reward]')?.remove();
+  cur={lv:level,t0:Date.now(),wrong:0,hints:0};
   const selected=session.choose(level,LEVELS.length,i=>{const b=levelData(i);return b.d??b.chains*3+b.sol.length+b.n+b.alts});
   L=levelData(selected);
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
@@ -255,13 +341,13 @@ function render(){
 function cellFrom(e){const g=$("grid").getBoundingClientRect();const c=Math.floor((e.clientX-g.left)/g.width*L.n),r=Math.floor((e.clientY-g.top)/g.height*L.n);
   return r<0||c<0||r>=L.n||c>=L.n?null:[r,c]}
 function freeColor(){const usedC=new Set(links.map(l=>l.color));return COLORS.find(c=>!usedC.has(c))||COLORS[links.length%COLORS.length]}
-function removeLink(idx){links.splice(idx,1);tone(330,.12,.06,"triangle");$("msg").textContent=""}
+function removeLink(idx){links.splice(idx,1);sfx("unlink");$("msg").textContent=""}
 
 const g=$("grid");
 g.addEventListener("pointerdown",e=>{if(!L||$("winbox"))return;const rc=cellFrom(e);if(!rc)return;const k=key(...rc);
   if(wordAt.has(k)){const i=wordAt.get(k);
     if(deg(i)>=W(i).need){let last=-1;links.forEach((l,j)=>{if(l.a===i||l.b===i)last=j});removeLink(last)}// full word: take back its newest link
-    drag={a:i,cells:[rc],color:freeColor()};g.setPointerCapture(e.pointerId);tone(STEPS[0]);render();return}
+    drag={a:i,cells:[rc],color:freeColor()};g.setPointerCapture(e.pointerId);sfx("start");render();return}
   const o=occupied();if(o.has(k)){removeLink(o.get(k));render()}});
 g.addEventListener("pointermove",e=>{if(!drag)return;
   if(e.pointerType==="mouse"&&e.buttons===0)return cancel();// mouse button already up: never keep drawing
@@ -276,13 +362,13 @@ g.addEventListener("pointermove",e=>{if(!drag)return;
   if(drag)render()});
 function step(nx){const cells=drag.cells,k=key(...nx);
   const idx=cells.findIndex(c=>c[0]===nx[0]&&c[1]===nx[1]);
-  if(idx>=0){cells.length=idx+1;drag.target=null;tone(STEPS[Math.min(idx,9)],.05,.04);return true}
+  if(idx>=0){cells.length=idx+1;drag.target=null;sfx("back",idx);return true}
   // check words first: a linked word's cell is also the end of its path
-  if(wordAt.has(k)){const b=wordAt.get(k);if(b===drag.a)return false;cells.push(nx);drag.target=b;tone(STEPS[Math.min(cells.length-1,9)],.06,.05);return false}
+  if(wordAt.has(k)){const b=wordAt.get(k);if(b===drag.a)return false;cells.push(nx);drag.target=b;sfx("step",cells.length-1);return false}
   if(rockSet.has(k)||occupied().has(k))return false;
-  cells.push(nx);tone(STEPS[Math.min(cells.length-1,9)],.06,.05);return true}
+  cells.push(nx);sfx("step",cells.length-1);return true}
 function reject(a,b,text){session.action();session.log("invalid");[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");d.addEventListener("animationend",()=>d.classList.remove("wrong"),{once:true})});
-  tone(180,.25,.09,"sawtooth");$("msg").textContent=text;drag=null;render()}
+  sfx("wrong");buzz([40,50,40]);if(cur)cur.wrong++;$("msg").textContent=text;drag=null;render()}
 function pathOk(cells,b){const t=W(b),e=cells[cells.length-1];if(e[0]!==t.r||e[1]!==t.c)return false;
   return cells.every((c,i)=>!i||Math.abs(c[0]-cells[i-1][0])+Math.abs(c[1]-cells[i-1][1])===1)}
 function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(a).w,wb=W(b).w,A=wa.toUpperCase(),B=wb.toUpperCase();
@@ -292,7 +378,7 @@ function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(
   if(!r){const other=REL.get(wa)&&REL.get(wa).get(wb);
     return reject(a,b,other?`${A} and ${B} are "${TYPES[other.t].name}", which doesn't count on this board`:`${A} and ${B} don't link`)}
   session.action();links.push({a,b,cells:drag.cells.slice(),color:drag.color,label:r.label,t:r.t});drag=null;
-  [784,988,1175].forEach((f,i)=>setTimeout(()=>tone(f,.18,.07,"triangle"),i*70));$("msg").textContent="";render();
+  sfx("link",r.t);buzz(15);$("msg").textContent="";render();
   if(L.words.every((w,i)=>deg(i)===w.need))setTimeout(win,450);
 }
 // finger lifted anywhere (or the browser took the touch away): drop the unfinished path
@@ -300,26 +386,59 @@ function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(
 function cancel(){if(drag){drag=null;render()}}
 function end(){if(!drag)return;if(drag.target!=null)finish(drag.target);else cancel()}
 window.addEventListener("pointerup",end);["pointercancel","blur"].forEach(t=>window.addEventListener(t,cancel));g.addEventListener("lostpointercapture",end);
-function win(){session.end("win");hints++;store.set("hints",hints);$("hc").textContent=hints;
-  [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>tone(f,.25,.07,"triangle"),i*110));
+function win(){session.end("win");record("won");wins++;store.set("wins",wins);
+  const earned=wins%HINT_EVERY===0;if(earned){hints++;store.set("hints",hints);$("hc").textContent=hints}
+  const left=HINT_EVERY-wins%HINT_EVERY,hintLine=earned?"+1 hint":`Next hint in ${left} level${left>1?"s":""}`;
+  sfx("win");buzz([20,40,20,40,80]);
   const w=document.createElement("div");w.className="win";w.id="winbox";
-  w.innerHTML=`<div><h2>Linked!</h2><p>${links.map(l=>l.label).join(" · ")}</p><p>+1 hint</p><button class="main" id="next">Next level</button></div>`;
+  w.innerHTML=`<div><h2>Linked!</h2><p>${links.map(l=>l.label).join(" · ")}</p><p>${hintLine}</p><button class="main" id="next">Next level</button></div>`;
   document.body.appendChild(w);$("next").onclick=()=>{w.remove();level++;store.set("level",level);build()};$("next").focus()}
 $("reset").onclick=()=>{session.end("reset");build()};
-$("skip").onclick=()=>{session.end("skip");level++;store.set("level",level);build()};
+$("skip").onclick=()=>{session.end("skip");record("skipped");level++;store.set("level",level);build()};
 $("hint").onclick=()=>{
   if(hints<=0){if($("msg").querySelector("button"))return;
-    $("msg").textContent="Earn a hint by finishing a puzzle.";
+    $("msg").textContent=`You earn a hint every ${HINT_EVERY} levels you finish.`;
     session.offer($("msg"),"+1 hint",()=>{hints++;store.set("hints",hints);$("hc").textContent=hints;$("msg").textContent="Hint added"});return}
   const k2=(x,y)=>[x,y].sort().join("|"),solKey=new Set(L.sol.map(([x,y])=>k2(x,y)));
   const bad=links.findIndex(l=>!solKey.has(k2(W(l.a).w,W(l.b).w)));
-  session.hint();hints--;store.set("hints",hints);$("hc").textContent=hints;
+  session.hint();sfx("hint");if(cur)cur.hints++;hints--;store.set("hints",hints);$("hc").textContent=hints;
   if(bad>=0){const l=links[bad];links.splice(bad,1);render();$("msg").textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;return}
   const done=new Set(links.map(l=>k2(W(l.a).w,W(l.b).w)));
   const sp=L.paths.find(p=>!done.has(k2(...p.pair)));if(!sp)return;
   const gl=line(sp.path,"#fff","ghost");setTimeout(()=>gl.remove(),3000);
   sp.pair.forEach(w=>{const x=L.words.find(o=>o.w===w),d=el(x.r,x.c);d.classList.remove("hint");void d.offsetWidth;d.classList.add("hint")});
   $("msg").textContent=`Try ${sp.pair[0].toUpperCase()} and ${sp.pair[1].toUpperCase()}`};
+// results as plain text, shared through the phone's share menu (or copied) so testers can send them to you
+function resultsText(){
+  const ls=Object.keys(stats).map(Number).sort((a,b)=>a-b),won=ls.filter(l=>stats[l].r==="won").length,skipped=ls.filter(l=>stats[l].r==="skipped").length;
+  const t=s=>s>=60?`${Math.floor(s/60)}m${String(s%60).padStart(2,"0")}s`:`${s}s`;
+  return [`Word Link results`,`On level ${level}. Won ${won}, skipped ${skipped}. Hints left ${hints}.`,
+    ...ls.map(l=>{const x=stats[l];return `L${l} ${x.r==="won"?"won":"SKIPPED"} ${t(x.s)}, ${x.w} wrong, ${x.h} hint${x.h===1?"":"s"}`})].join("\n")}
+async function sendResults(btn){const text=resultsText();
+  if(navigator.share){try{await navigator.share({title:"Word Link results",text});return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(text);btn.textContent="Copied! Paste it in a message"}catch(e){prompt("Copy this and send it:",text)}}
+function openSettings(){
+  const w=document.createElement("div");w.className="win settings";w.id="winbox";
+  const opts=Object.entries(SFX.SETS).map(([k,v])=>`<option value="${k}"${k===settings.set?" selected":""}>${v.name}</option>`).join("");
+  w.innerHTML=`<div><h2>Settings</h2>
+    <label class="row">Sound<input type="checkbox" class="sw" id="sSound"${settings.sound?" checked":""}></label>
+    <label class="row"><span>Sound style<small id="sNote"></small></span><select id="sSet">${opts}</select></label>
+    <label class="row"><span>Vibration<small>${navigator.vibrate?"":"Your browser can't vibrate. iPhones only can once this is an app."}</small></span><input type="checkbox" class="sw" id="sVibe"${settings.vibe?" checked":""}></label>
+    <label class="row"><span>Blocked squares<small>For comparing looks</small></span><select id="sRock"><option value="blob">Grey blob</option><option value="boulder">Boulder</option><option value="hole">Hole</option></select></label>
+    <button class="main" id="sSend">Send my results</button>
+    <button class="main" id="sDone" style="background:#6e6789;box-shadow:0 3px 0 #4a4560">Done</button></div>`;
+  document.body.appendChild(w);
+  const note=()=>$("sNote").textContent=SFX.SETS[settings.set].note;note();$("sRock").value=settings.rock;
+  $("sSound").onchange=e=>{settings.sound=e.target.checked;saveSettings();if(settings.sound)sfx("link","C")};
+  $("sSet").onchange=e=>{settings.set=e.target.value;saveSettings();note();sfx("link","C")};
+  $("sVibe").onchange=e=>{settings.vibe=e.target.checked;saveSettings();buzz(30)};
+  $("sRock").onchange=e=>{settings.rock=e.target.value;saveSettings()};
+  $("sSend").onclick=e=>sendResults(e.target);
+  const close=()=>w.remove();$("sDone").onclick=close;w.onclick=e=>{if(e.target===w)close()}}
+$("gear").onclick=openSettings;
+// links like ...?rock=hole or ?sound=chimes set those options straight away (for sharing a look to compare)
+{const q=new URLSearchParams(location.search);if(["blob","boulder","hole"].includes(q.get("rock"))){settings.rock=q.get("rock");saveSettings()}
+  if(SFX.SETS[q.get("sound")]){settings.set=q.get("sound");saveSettings()}}
 $("hc").textContent=hints;
 build();
 </script>
