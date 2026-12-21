@@ -55,13 +55,21 @@ const SFX=(()=>{
   const TYPE_NOTES={C:[0,4,7],S:[0,4,9],O:[0,3,7],P:[0,5,9]}; // a different chord for each link type
   const semi=(f,n)=>f*2**(n/12);
   const SETS={
-    beeps:{name:"Beeps",note:"What the game has now: plain electronic beeps.",
-      start:()=>note(MAJ[0]),step:i=>note(MAJ[Math.min(i,9)],.06,.05),back:i=>note(MAJ[Math.min(i,9)],.05,.04),
-      link:t=>[784,988,1175].forEach((f,i)=>note(f,.18,.07,"triangle",{at:i*.07})),unlink:()=>note(330,.12,.06,"triangle"),
-      wrong:()=>note(180,.25,.09,"sawtooth"),hint:()=>note(880,.2,.05,"triangle"),
-      win:()=>[523,659,784,1047,1319].forEach((f,i)=>note(f,.25,.07,"triangle",{at:i*.11}))},
+    beeps:{name:"Beeps",note:"Clean electronic beeps: the pitch climbs as your line grows, a click when it reaches a word, a chord for each link type.",
+      // a beep with a little body: a soft triangle plus a quiet sine an octave down
+      _b(f,d,v,at=0){note(f,d,v,"triangle",{at,attack:.006});note(f/2,d*.8,v*.35,"sine",{at,attack:.006})},
+      start(){this._b(MAJ[0],.07,.06)},
+      step(i){this._b(MAJ[Math.min(i,9)],.06,.05)},
+      back(i){this._b(MAJ[Math.min(i,9)]*.94,.045,.035)},
+      arrive(i){const f=MAJ[Math.min(i+1,9)];this._b(f,.05,.06);note(f*2,.06,.03,"sine",{at:.035})},
+      link(t){const n=TYPE_NOTES[t||"C"];n.forEach((k,i)=>this._b(semi(784,k),.22,.06,i*.055));note(semi(784,24),.18,.025,"sine",{at:.2})},
+      unlink(){note(520,.12,.05,"triangle",{to:300})},
+      wrong(){note(233,.12,.05,"square",{attack:.01});note(185,.18,.05,"square",{at:.11,attack:.01})},
+      hint(){this._b(880,.12,.05);this._b(1175,.16,.05,.1)},
+      win(){[0,4,7,12,16].forEach((k,i)=>this._b(semi(523,k),.2,.065,i*.09));
+        [0,4,7,12].forEach(k=>this._b(semi(523,k+12),.7,.035,.5));[0,1,2,3].forEach(i=>note(semi(2093,i*5),.08,.02,"sine",{at:.55+i*.06}))}},
     marimba:{name:"Marimba",note:"Soft wooden notes on a five-note scale, so any run of steps sounds tuneful. Warm and calm.",
-      start:()=>struck(PENTA[0],.18,.09,[[1,1],[4,.12]]),step:i=>struck(PENTA[Math.min(i,9)],.16,.08,[[1,1],[4,.12]]),
+      start:()=>struck(PENTA[0],.18,.09,[[1,1],[4,.12]]),step:i=>struck(PENTA[Math.min(i,9)],.16,.08,[[1,1],[4,.12]]),arrive:i=>struck(PENTA[Math.min(i+1,9)],.2,.1,[[1,1],[4,.2]]),
       back:i=>struck(PENTA[Math.min(i,9)]/2,.1,.05,[[1,1]]),
       link:t=>TYPE_NOTES[t||"C"].forEach((n,i)=>struck(semi(523,n),.5,.09,[[1,1],[4,.1]],i*.06)),
       unlink:()=>struck(262,.15,.07,[[1,1],[3,.1]]),wrong:()=>{struck(147,.22,.12,[[1,1]]);struck(139,.22,.1,[[1,1]],.09)},
@@ -91,10 +99,10 @@ const SFX=(()=>{
   return {SETS,ctx};
 })();
 
-const MOMENTS=[["start","Start a line"],["step","Line steps",i=>i],["link","Link: compound","C"],["link","Link: same meaning","S"],["link","Link: opposites","O"],["link","Link: go together","P"],["unlink","Undo a link"],["wrong","Wrong link"],["hint","Hint"],["win","Win"]];
+const MOMENTS=[["start","Start a line"],["step","Line steps",i=>i],["arrive","Reach a word",4],["link","Link: compound","C"],["link","Link: same meaning","S"],["link","Link: opposites","O"],["link","Link: go together","P"],["unlink","Undo a link"],["wrong","Wrong link"],["hint","Hint"],["win","Win"]];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function demo(set){const s=SFX.SETS[set];
-  s.start();for(let i=1;i<=5;i++){await wait(120);s.step(i)}await wait(150);s.link("C");await wait(700);
+  s.start();for(let i=1;i<=4;i++){await wait(120);s.step(i)}await wait(120);(s.arrive||s.step).call(s,5);await wait(250);s.link("C");await wait(700);
   s.start();for(let i=1;i<=3;i++){await wait(120);s.step(i)}for(let i=2;i>=1;i--){await wait(120);s.back(i)}await wait(120);s.step(2);await wait(150);s.wrong();await wait(700);
   s.hint();await wait(800);
   s.start();for(let i=1;i<=6;i++){await wait(110);s.step(i)}await wait(150);s.link("O");await wait(800);s.win()}
