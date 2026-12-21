@@ -669,7 +669,7 @@ function stageWin(){const s=stageOf(level);if(!cleared.includes(s)){cleared.push
   hints+=3;store.set("hints",hints);$("hc").textContent=hints;const th=THEMES[s+1];
   const w=document.createElement("div");w.className="win rise";w.id="winbox";
   w.innerHTML=`<div><div class="icon" style="font-size:52px">🏆</div><h2>${stageName(s)} cleared!</h2><p>${links.map(l=>l.label).join(" · ")}</p><p><b>+3 hints</b></p>
-    ${th?`<p>New board colour: <b>${th[0]}</b></p><button class="main" id="tryTheme" style="background:${th[1]};box-shadow:0 3px 0 #000">Use ${th[0]}</button>`:""}
+    ${th?`<p>New board colour: <b>${th[0]}</b></p><button class="main" id="tryTheme" style="background:${th[1]};color:#fff;box-shadow:0 4px 0 #0006">Use ${th[0]}</button>`:""}
     <button class="main" id="next">${s+1<STAGES?"On to "+stageName(s+1):"Next level"}</button></div>`;
   document.body.appendChild(w);
   if($("tryTheme"))$("tryTheme").onclick=e=>{settings.theme=s+1;saveSettings();applyTheme();e.target.textContent="Using "+th[0]+" ✓"};
