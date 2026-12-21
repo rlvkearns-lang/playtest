@@ -16,6 +16,12 @@ main{max-width:520px;margin:0 auto;padding:14px 16px 32px;display:flex;flex-dire
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 h1{font-size:30px;line-height:1.05;margin:0;font-weight:700}
 .lvl{font-weight:600;background:#fff;border-radius:999px;padding:6px 14px;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.typesHead{font-weight:600;font-size:15px;margin-bottom:-4px}
+.typesHead em{font-style:normal;background:#ff7a3d;color:#fff;border-radius:7px;padding:0 6px}
+.mixdemo{display:flex;flex-direction:column;gap:6px;align-items:center;margin:8px 0}
+.mixdemo div{display:flex;gap:6px;align-items:center}
+.mixdemo span{background:#fff;border-radius:10px;padding:5px 9px;font-weight:700;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.mixdemo b{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:50%;color:#fff;font-size:14px}
 .types{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .type{background:var(--card);border-radius:12px;padding:5px 8px;font-size:13px;line-height:1.2;box-shadow:0 3px 0 rgba(0,0,0,.08);display:flex;gap:6px;align-items:center}
 .type b{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:7px;background:#ff7a3d;color:#fff;font-size:15px;padding:0 4px}
@@ -61,6 +67,7 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 <body>
 <main>
   <div class="top"><h1>Word Link</h1><span class="lvl" id="lvl">Level 1</span></div>
+  <div class="typesHead" id="typesHead"></div>
   <div class="types" id="types" aria-label="links on this board"></div>
   <div class="board"><div id="grid" aria-label="puzzle board"></div></div>
   <div class="found" id="found" aria-live="polite"></div>
@@ -190,12 +197,14 @@ const W=i=>L.words[i];
 function levelData(lv){return LEVELS[(lv-1)%LEVELS.length]}
 function newThings(lv){// what this level introduces compared with all earlier levels
   if(lv>LEVELS.length)return[];const seen=new Set();let chains=false;
+  const firstMix=LEVELS[lv-1].types.length>1&&LEVELS.slice(0,lv-1).every(x=>x.types.length<2);
   for(let k=0;k<lv-1;k++){[...LEVELS[k].types].forEach(t=>seen.add(t));if(LEVELS[k].chains)chains=true}
-  const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});return lv===1?[]:out}
+  const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});if(firstMix)out.push({mix:true});return lv===1?[]:out}
 function build(){
   L=levelData(level);
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
   links=[];drag=null;
+  $("typesHead").innerHTML=L.types.length>1?`<em>${L.types.length} kinds</em> of link on this board. Any of them count:`:"Links on this board:";
   $("types").innerHTML=[...L.types].map(t=>`<div class="type"><b>${TYPES[t].sym}</b><div>${TYPES[t].name}<span>${TYPES[t].ex}</span></div></div>`).join("")+
     (L.chains?`<div class="type"><b>●●</b><div>Needs 2 links<span>SUN→LIGHT→HOUSE</span></div></div>`:"");
   const g=$("grid");g.innerHTML="";g.style.gridTemplateColumns=`repeat(${L.n},1fr)`;cellEls=[];
@@ -208,9 +217,10 @@ function build(){
   const nt=newThings(level);if(nt.length&&!store.get("intro"+level,false)){store.set("intro"+level,true);intro(nt)}
 }
 function intro(things){const w=document.createElement("div");w.className="win";w.id="winbox";
-  const part=x=>x.chain?`<div class="big">Chain words</div><p>A word with <b>two dots</b> needs <b>two links</b>.</p><div class="demo"><span>SUN</span>→<span>LIGHT</span>→<span>HOUSE</span></div><p>sunlight and lighthouse</p>`
+  const part=x=>x.mix?`<div class="big">Mixed boards</div><p>One board can use <b>more than one kind of link</b>. Any kind shown at the top counts.</p><div class="mixdemo">${[...L.types].map(t=>{const e=TYPES[t].ex.split(" ");return `<div><span>${e[0]}</span><b style="background:#ff7a3d">${TYPES[t].sym}</b><span>${e.slice(2).join(" ")}</span></div>`}).join("")}</div><p>…all on the same board.</p>`
+    :x.chain?`<div class="big">Chain words</div><p>A word with <b>two dots</b> needs <b>two links</b>.</p><div class="demo"><span>SUN</span>→<span>LIGHT</span>→<span>HOUSE</span></div><p>sunlight and lighthouse</p>`
     :`<div class="big">${TYPES[x.t].sym} ${TYPES[x.t].name}</div><p>${TYPES[x.t].tip}.</p><div class="demo"><span>${TYPES[x.t].ex.split(" ")[0]}</span>${TYPES[x.t].sym}<span>${TYPES[x.t].ex.split(" ").slice(2).join(" ")}</span></div>`;
-  w.innerHTML=`<div><h2>New!</h2>${things.map(part).join("")}<p>Only the link types shown at the top count on a board.</p><button class="main" id="ok">Got it</button></div>`;
+  w.innerHTML=`<div><h2>New!</h2>${things.map(part).join("")}<button class="main" id="ok">Got it</button></div>`;
   document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
 function fit(){const g=$("grid");if(!L||!g.firstChild)return;const w=g.firstChild.getBoundingClientRect().width;
   cellEls.forEach(d=>{if(d.dataset.len){const len=+d.dataset.len;d.style.fontSize=Math.min(w*.32,w*1.5/len)+"px"}})}
@@ -223,12 +233,16 @@ function line(cells,color,cls){const p=document.createElementNS("http://www.w3.o
   p.setAttribute("stroke",color);p.setAttribute("stroke-width",cls?".12":".32");if(cls)p.setAttribute("class",cls);svg.appendChild(p);return p}
 function render(){
   svg.innerHTML="";links.forEach(l=>line(l.cells,l.color));
+  links.forEach(l=>{const m=l.cells[Math.floor(l.cells.length/2)],[x,y]=pt(m);const NS="http://www.w3.org/2000/svg";
+    const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",".2");c.setAttribute("fill","#fff");c.setAttribute("stroke",l.color);c.setAttribute("stroke-width",".06");svg.appendChild(c);
+    const t=document.createElementNS(NS,"text");t.setAttribute("x",x);t.setAttribute("y",+y+.09);t.setAttribute("text-anchor","middle");t.setAttribute("font-size",".26");t.setAttribute("font-weight","700");t.setAttribute("fill",l.color);t.textContent=TYPES[l.t].sym;svg.appendChild(t)});
   if(drag)line(drag.cells,drag.color).setAttribute("opacity",".85");
   L.words.forEach((w,i)=>{const d=el(w.r,w.c),mine=links.filter(l=>l.a===i||l.b===i),done=mine.length>=w.need;
-    d.classList.toggle("done",done);d.style.background=!done?"":mine.length===1?mine[0].color:`linear-gradient(135deg,${mine[0].color} 50%,${mine[1].color} 50%)`;
+    d.classList.toggle("done",done);const bg=!done?"":mine.length===1?mine[0].color:`linear-gradient(135deg,${mine[0].color} 50%,${mine[1].color} 50%)`;
+    if(bg)d.style.setProperty("background",bg,"important");else d.style.removeProperty("background");
     d.classList.toggle("active",!!drag&&drag.a===i);
     d.querySelector(".pips").innerHTML=L.chains?Array.from({length:w.need},(_,k)=>`<i style="${mine[k]?`background:${mine[k].color}`:""}"></i>`).join(""):""});
-  $("found").innerHTML=links.map(l=>`<span class="chip" style="background:${l.color}">${l.label}</span>`).join("");
+  $("found").innerHTML=links.map(l=>`<span class="chip" style="background:${l.color}">${TYPES[l.t].name}: ${l.label}</span>`).join("");
 }
 function cellFrom(e){const g=$("grid").getBoundingClientRect();const c=Math.floor((e.clientX-g.left)/g.width*L.n),r=Math.floor((e.clientY-g.top)/g.height*L.n);
   return r<0||c<0||r>=L.n||c>=L.n?null:[r,c]}
