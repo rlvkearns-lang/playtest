@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Word Link</title>
-<meta name="claude:search" content="Word Link puzzle prototype: draw paths to link words: compound words (FIRE + FLY), same meaning (BIG = LARGE), opposites (HOT ↔ COLD) and pairs (SALT & PEPPER). Paths can't cross, chain words need two links, and only one way of linking everything fits on the board.">
+<title>Linktionary</title>
+<meta name="claude:search" content="Linktionary puzzle prototype: draw paths to link words: compound words (FIRE + FLY), same meaning (BIG = LARGE), opposites (HOT ↔ COLD) and pairs (SALT & PEPPER). Paths can't cross, chain words need two links, and only one way of linking everything fits on the board.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -14,8 +14,8 @@ html,body{height:100%}
 body{margin:0;background:linear-gradient(#ffe7c7,#fff4e4 45%,#ffe0d0);color:var(--ink);font:16px/1.45 Fredoka,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overflow-x:clip}
 main{max-width:520px;margin:0 auto;padding:14px 16px 32px;display:flex;flex-direction:column;gap:10px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
-h1{font-size:30px;line-height:1.05;margin:0;font-weight:700}
-.lvl{font-weight:600;background:#fff;border-radius:999px;padding:6px 14px;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+h1{font-size:clamp(22px,7.5vw,30px);line-height:1.05;margin:0;font-weight:700}
+.lvl{font-weight:600;background:#fff;border-radius:999px;padding:6px 12px;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .typesHead{font-weight:600;font-size:15px;margin-bottom:-4px}
 .typesHead em{font-style:normal;background:#ff7a3d;color:#fff;border-radius:7px;padding:0 6px}
 .mixdemo{display:flex;flex-direction:column;gap:6px;align-items:center;margin:8px 0}
@@ -128,7 +128,7 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 </head>
 <body>
 <main>
-  <div class="top"><h1>Word Link</h1><div class="topR"><span class="lvl" id="lvl">Level 1</span><button class="gear" id="mapBtn" aria-label="Leagues">🏆</button><button class="gear" id="gear" aria-label="Settings">⚙</button></div></div>
+  <div class="top"><h1>Linktionary</h1><div class="topR"><span class="lvl" id="lvl">Level 1</span><button class="gear" id="mapBtn" aria-label="Leagues">🏆</button><button class="gear" id="gear" aria-label="Settings">⚙</button></div></div>
   <div class="stagebar"><span class="league" id="league"></span><div class="pipsbar" id="pipsbar"></div></div>
   <div class="typesHead" id="typesHead"></div>
   <div class="types" id="types" aria-label="links on this board"></div>
@@ -144,7 +144,7 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 </main>
 <script src="../playtest.js"></script>
 <script>
-// Word Link sound sets, all made in the browser (no sound files).
+// Linktionary sound sets, all made in the browser (no sound files).
 // Each set plays the same moments: start a line, each step, step back, link made (by link type),
 // unlink, wrong link, hint, win. The game and sounds.html share this file.
 const SFX=(()=>{
@@ -613,12 +613,12 @@ function resultsText(){
   const n=e=>events.filter(x=>x.e===e).length,wonT=ls.filter(l=>stats[l].r==="won").map(l=>stats[l].s);
   const played=ls.reduce((a,l)=>a+stats[l].s,0),avg=wonT.length?Math.round(wonT.reduce((a,b)=>a+b,0)/wonT.length):0;
   const days=new Set(events.filter(x=>x.e==="open").map(x=>new Date(x.t).toDateString())).size;
-  return [`Word Link results`,`On level ${level} (${stageName(stageOf(level))}). Won ${won}, skipped ${skipped}. Hints left ${hints}. Stages cleared: ${cleared.length}.`,
+  return [`Linktionary results`,`On level ${level} (${stageName(stageOf(level))}). Won ${won}, skipped ${skipped}. Hints left ${hints}. Stages cleared: ${cleared.length}.`,
     `Opened the game ${n("open")} time${n("open")===1?"":"s"} over ${days} day${days===1?"":"s"}. Played ${t(played)} in all, ${t(avg)} per level won.`,
     `Wrong links ${n("wrong")}, hints used ${n("hint")}, skips ${n("skip")}, bonus offers seen ${n("ad_offer")}, taken ${n("ad_watched")}.`,``,
     ...ls.map(l=>{const x=stats[l];return `L${l} ${x.r==="won"?"won":"SKIPPED"} ${t(x.s)}, ${x.w} wrong, ${x.h} hint${x.h===1?"":"s"}`})].join("\n")}
 async function sendResults(btn){const text=resultsText();
-  if(navigator.share){try{await navigator.share({title:"Word Link results",text});return}catch(e){if(e&&e.name==="AbortError")return}}
+  if(navigator.share){try{await navigator.share({title:"Linktionary results",text});return}catch(e){if(e&&e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied! Paste it in a message"}catch(e){prompt("Copy this and send it:",text)}}
 function openSettings(){
   const w=document.createElement("div");w.className="win settings";w.id="winbox";
