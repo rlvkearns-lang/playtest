@@ -608,7 +608,7 @@ g.addEventListener("pointermove",e=>{if(!drag)return;
   if(e.pointerType==="mouse"&&e.buttons===0)return cancel();// mouse button already up: never keep drawing
   const rc=cellFrom(e);if(!rc)return;
   // resting on a word only previews the link; moving off it takes the preview back
-  if(drag.target!=null){const t=W(drag.target);if(rc[0]===t.r&&rc[1]===t.c)return;drag.cells.pop();drag.target=null}
+  if(drag.target!=null){const t=W(drag.target);if(rc[0]===t.r&&rc[1]===t.c)return;drag.cells.pop();drag.lastT=drag.target;drag.target=null}
   let guard=12;while(guard--&&drag){const lst=drag.cells[drag.cells.length-1];if(lst[0]===rc[0]&&lst[1]===rc[1])break;
     const dr=Math.sign(rc[0]-lst[0]),dc=Math.sign(rc[1]-lst[1]);
     const opts=Math.abs(rc[0]-lst[0])>=Math.abs(rc[1]-lst[1])?[[dr,0],[0,dc]]:[[0,dc],[dr,0]];
@@ -617,11 +617,11 @@ g.addEventListener("pointermove",e=>{if(!drag)return;
   if(drag)render()});
 function step(nx){const cells=drag.cells,k=key(...nx);
   const idx=cells.findIndex(c=>c[0]===nx[0]&&c[1]===nx[1]);
-  if(idx>=0){cells.length=idx+1;drag.target=null;sfx("back",idx);return true}
+  if(idx>=0){cells.length=idx+1;drag.target=null;drag.lastT=null;sfx("back",idx);return true}
   // check words first: a linked word's cell is also the end of its path
-  if(wordAt.has(k)){const b=wordAt.get(k);if(b===drag.a)return false;cells.push(nx);drag.target=b;sfx("arrive",cells.length-1);buzz(8);return false}
+  if(wordAt.has(k)){const b=wordAt.get(k);if(b===drag.a)return false;cells.push(nx);drag.target=b;if(drag.lastT!==b){sfx("arrive",cells.length-1);buzz(8)}drag.lastT=b;return false}
   if(rockSet.has(k)||occupied().has(k))return false;
-  cells.push(nx);sfx("step",cells.length-1);return true}
+  cells.push(nx);drag.lastT=null;sfx("step",cells.length-1);return true}
 const NS="http://www.w3.org/2000/svg";
 function bump(i,delay=0){const d=el(W(i).r,W(i).c);setTimeout(()=>{d.classList.remove("bump");void d.offsetWidth;d.classList.add("bump");d.addEventListener("animationend",()=>d.classList.remove("bump"),{once:true})},delay)}
 function pulseAlong(cells,delay=0){setTimeout(()=>{if(!fx)return;const p=document.createElementNS(NS,"polyline");p.setAttribute("points",cells.map(c=>pt(c).join(",")).join(" "));
