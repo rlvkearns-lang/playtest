@@ -183,6 +183,23 @@ h1{font-size:clamp(21px,7vw,33px);transform:rotate(-3deg);text-shadow:0 2px whit
 .win:not(.settings,.map) h2{color:#6338b6;transform:rotate(-3deg)}
 .win:not(.settings,.map,.warn) h2:before{content:"✦ ★ ✦";color:#ff8b26}
 @media(max-width:355px){h1 .logo{display:none}}
+/* clean look */
+.arena{padding:11px}
+.types,.types.compact{align-self:center;max-width:100%}
+.tag{display:none}
+h1{transform:none;text-shadow:none}
+.types,.types.compact{background:#fff;border-radius:20px;padding:7px;gap:6px;box-shadow:0 2px 10px #5a3a2a12}
+.types .type,.types.compact .type{background:#f8efe6;box-shadow:none;border-radius:12px;padding:6px 9px}
+#boardBox{box-shadow:0 0 0 7px #fff,0 6px 18px #5a3a2a22}
+#boardBox.hard{box-shadow:0 0 0 7px #fff,0 0 0 10px #ff8a3d,0 6px 18px #5a3a2a22}
+#boardBox.expert{box-shadow:0 0 0 7px #fff,0 0 0 10px #f5b800,0 6px 24px #f5b80066}
+.btns{justify-content:center;gap:clamp(18px,7vw,34px)}
+.btns button.round,#hint.round{flex:none;width:62px;height:62px;min-height:0;padding:0;border-radius:50%;background:#fff;color:#3a2a5c;box-shadow:0 3px 10px #5a3a2a22;position:relative}
+.btns button.round svg{width:28px;height:28px;margin:0;display:block}
+#hint.round svg{color:#e8a400}
+#skip.armed{background:#ffe3d6;color:#d2452a}
+.badge{position:absolute;top:-6px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#e8453c;color:#fff;font-size:14px;line-height:24px;font-weight:700;box-shadow:0 0 0 2px #fff}
+@media(max-height:620px){.btns button.round,#hint.round{width:50px;height:50px}.btns button.round svg{width:23px;height:23px}}
 </style>
 </head>
 <body>
@@ -196,9 +213,9 @@ h1{font-size:clamp(21px,7vw,33px);transform:rotate(-3deg);text-shadow:0 2px whit
   <div class="found" id="found" aria-live="polite"></div>
   <div class="msg" id="msg" aria-live="polite"></div>
   <div class="btns">
-    <button id="hint"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M9 18H15M10 21H14M9 15C9 13 5 12 5 8A7 7 0 1 1 19 8C19 12 15 13 15 15Z"/></svg>Hint (<span id="hc">3</span>)</button>
-    <button id="reset"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M4 4V10H10M4 10A8 8 0 1 1 5 17"/></svg>Reset</button>
-    <button id="skip">Skip level</button>
+    <button id="hint" class="round" aria-label="Hint"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M9 18H15M10 21H14M9 15C9 13 5 12 5 8A7 7 0 1 1 19 8C19 12 15 13 15 15Z"/></svg><span class="badge" id="hc">3</span></button>
+    <button id="reset" class="round" aria-label="Reset"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M4 4V10H10M4 10A8 8 0 1 1 5 17"/></svg></button>
+    <button id="skip" class="round" aria-label="Skip level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" aria-hidden="true"><path d="M5 5L13 12L5 19ZM14 5L22 12L14 19Z"/></svg></button>
   </div>
 </main>
 <script src="../playtest.js"></script>
@@ -466,7 +483,7 @@ const STAGES=20,stageOf=lv=>Math.floor((lv-1)/10)%STAGES,posOf=lv=>(lv-1)%10;
 const stageName=s=>LEAGUES[Math.floor(s/4)][0]+" "+TIERS[s%4];
 let cleared=store.get("cleared",[]);
 // board colours: Classic, plus one unlocked by each Expert
-const THEMES=[["Pop", "#493081", "#6248a0", "#594095", "linear-gradient(160deg,#ffdda8,#fff1da 46%,#ffc6bb)"],
+const THEMES=[["Pop", "#493081", "#6248a0", "#594095", "#f8f1ea"],
   ["Dusk Rose","#4a2f45","#5c3b56","#563651","linear-gradient(#ffe3ea,#fff3f5)"],["Deep Sea","#1f3b57","#2b4c6d","#284766","linear-gradient(#dff0ff,#f3f9ff)"],
   ["Forest","#2c4434","#3a5644","#36503f","linear-gradient(#e6f4dc,#f5fbef)"],["Ember","#4a2a22","#5e382d","#57332a","linear-gradient(#ffe2cc,#fff2e6)"],
   ["Slate","#343a46","#444b59","#3f4653","linear-gradient(#e9edf2,#f6f8fa)"],["Plum","#3e2a55","#4f376b","#4a3365","linear-gradient(#efe3ff,#f9f3ff)"],
@@ -521,7 +538,7 @@ function stageUI(){const s=stageOf(level),p=posOf(level),lg=LEAGUES[Math.floor(s
   $("league").textContent=stageName(s);$("league").style.background=lg[1];
   $("pipsbar").innerHTML=Array.from({length:10},(_,i)=>`<span class="sp${i<p?" done":i===p?" cur":""}${i===4&&s>0?" h":""}${i===9?" e":""}"></span>`).join("");
   const k=L.kind==="hard"||L.kind==="expert"?L.kind:"";$("boardBox").className="board"+(k?" "+k:"");
-  $("tag").className="tag"+(k?" "+k:"");$("tag").textContent=k==="hard"?"HARD LEVEL":k==="expert"?"★ EXPERT LEVEL ★":"";
+  $("tag").className="tag"+(k?" "+k:"");$("tag").textContent="";
   $("skip").disabled=L.kind==="expert";$("skip").style.opacity=L.kind==="expert"?.45:""}
 function warn(kind){const w=document.createElement("div");w.className="win warn "+kind;w.id="winbox";const s=stageOf(level);
   w.innerHTML=kind==="hard"?`<div><div class="icon">🔥</div><h2>Hard level</h2><p>Tougher than usual.</p><button class="main" id="ok">I'm ready</button></div>`
@@ -651,8 +668,8 @@ let skipArmed=null;
 $("skip").onclick=()=>{
   if(L.kind==="expert"){$("msg").textContent="Can't skip Experts.";return}
   if(hints<1){if($("msg").querySelector("button"))return;$("msg").textContent=`Skipping costs a hint. You earn one every ${HINT_EVERY} levels you finish.`;offerHint();return}
-  if(!skipArmed){$("skip").textContent="Skip for 1 hint?";skipArmed=setTimeout(()=>{skipArmed=null;$("skip").textContent="Skip level"},3000);return}
-  clearTimeout(skipArmed);skipArmed=null;$("skip").textContent="Skip level";
+  if(!skipArmed){$("msg").textContent="Tap again to skip (1 hint)";$("skip").classList.add("armed");skipArmed=setTimeout(()=>{skipArmed=null;$("skip").classList.remove("armed");$("msg").textContent=""},3000);return}
+  clearTimeout(skipArmed);skipArmed=null;$("skip").classList.remove("armed");
   hints--;store.set("hints",hints);$("hc").textContent=hints;logE("skip");
   session.end("skip");record("skipped");level++;store.set("level",level);build()};
 $("hint").onclick=()=>{
