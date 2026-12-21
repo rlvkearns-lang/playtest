@@ -200,6 +200,18 @@ h1{transform:none;text-shadow:none}
 #skip.armed{background:#ffe3d6;color:#d2452a}
 .badge{position:absolute;top:-6px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#e8453c;color:#fff;font-size:14px;line-height:24px;font-weight:700;box-shadow:0 0 0 2px #fff}
 @media(max-height:620px){.btns button.round,#hint.round{width:50px;height:50px}.btns button.round svg{width:23px;height:23px}}
+/* link juice: board lights up, ripple, combo word */
+.arena{position:relative}
+#boardBox{position:relative}
+#boardBox.lit{animation:lit .55s ease-out}
+@keyframes lit{0%{box-shadow:0 0 0 7px #fff,0 0 0 7px var(--lit),0 0 0 var(--lit)}30%{box-shadow:0 0 0 7px #fff,0 0 0 12px var(--lit),0 0 34px 10px var(--lit)}100%{box-shadow:0 0 0 7px #fff,0 0 0 7px var(--lit),0 6px 18px #5a3a2a22}}
+.cell.wave{animation:wave .5s ease-out both}
+@keyframes wave{35%{filter:brightness(1.55) saturate(1.3);transform:scale(.92)}100%{filter:none;transform:none}}
+.shine{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3}
+.shine:after{content:"";position:absolute;top:-20%;bottom:-20%;width:35%;left:-45%;background:linear-gradient(100deg,transparent,#fff9 50%,transparent);transform:skewX(-18deg);animation:shine .7s ease-out forwards}
+@keyframes shine{to{left:120%}}
+.combo{position:absolute;left:50%;top:-10px;z-index:5;pointer-events:none;font-weight:800;font-size:clamp(24px,8vw,36px);letter-spacing:-.5px;color:var(--c);-webkit-text-stroke:5px #fff;paint-order:stroke fill;text-shadow:0 3px 0 #0002;white-space:nowrap;animation:combo .9s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes combo{0%{transform:translate(-50%,10px) scale(.4);opacity:0}25%{transform:translate(-50%,-6px) scale(1.12);opacity:1}70%{transform:translate(-50%,-10px) scale(1);opacity:1}100%{transform:translate(-50%,-26px) scale(.95);opacity:0}}
 </style>
 </head>
 <body>
@@ -518,7 +530,7 @@ function build(){
   L=levelData(selected);
   stageUI();
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
-  links=[];drag=null;
+  links=[];drag=null;streak=0;
   $("typesHead").innerHTML=L.types.length>1?`<em>${L.types.length} kinds</em> of link:`:"Link type:";
   $("types").innerHTML=[...L.types].map(t=>`<div class="type"><b>${TYPES[t].sym}</b><div>${TYPES[t].name}<span>${TYPES[t].ex}</span></div></div>`).join("")+
     (L.chains?`<div class="type"><b>●●</b><div>Needs 2 links<span>SUN→LIGHT→HOUSE</span></div></div>`:"");
@@ -617,7 +629,15 @@ function pulseAlong(cells,delay=0){setTimeout(()=>{if(!fx)return;const p=documen
 function sparks(cell,color,n=8){if(!fx)return;const [x,y]=pt(cell);for(let k=0;k<n;k++){const c=document.createElementNS(NS,"circle"),a=k/n*Math.PI*2+Math.random()*.5,r=.6+Math.random()*.35;
   c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",(.07+Math.random()*.05).toFixed(3));c.setAttribute("fill",k%2?color:"#fff");c.setAttribute("class","spark");
   c.style.setProperty("--dx",(Math.cos(a)*r).toFixed(3)+"px");c.style.setProperty("--dy",(Math.sin(a)*r).toFixed(3)+"px");fx.appendChild(c);setTimeout(()=>c.remove(),550)}}
-function linkJuice(l){bump(l.a);bump(l.b,60);pulseAlong(l.cells);const c=l.cells;sparks(c[0],l.color);setTimeout(()=>sparks(c[c.length-1],l.color),120)}
+function linkJuice(l){bump(l.a);bump(l.b,60);pulseAlong(l.cells);const c=l.cells;sparks(c[0],l.color,12);setTimeout(()=>sparks(c[c.length-1],l.color,12),120);
+  streak++;const bx=$("boardBox");bx.style.setProperty("--lit",l.color);bx.classList.remove("lit");void bx.offsetWidth;bx.classList.add("lit");
+  const [mr,mc]=c[Math.floor(c.length/2)];cellEls.forEach((d,k)=>{if(d.dataset.len)return;const r=Math.floor(k/L.n),cc=k%L.n,dist=Math.hypot(r-mr,cc-mc);
+    d.classList.remove("wave");void d.offsetWidth;d.style.animationDelay=(dist*45)+"ms";d.classList.add("wave");d.addEventListener("animationend",()=>{d.classList.remove("wave");d.style.animationDelay=""},{once:true})});
+  if(streak>=3){const sh=document.createElement("div");sh.className="shine";bx.appendChild(sh);setTimeout(()=>sh.remove(),800)}
+  if(streak>=2){const w=COMBO[Math.min(streak-2,COMBO.length-1)],e=document.createElement("div");e.className="combo";e.textContent=w;e.style.setProperty("--c",l.color);
+    document.querySelectorAll(".combo").forEach(x=>x.remove());bx.parentNode.appendChild(e);setTimeout(()=>e.remove(),950)}
+  buzz(streak>=4?[18,30,18,30,30]:streak>=2?[15,30,25]:20)}
+const COMBO=["Nice!","Great!","Excellent!","Amazing!","Unreal!"];let streak=0;
 function confetti(){const box=document.createElement("div");box.className="confetti";
   for(let k=0;k<48;k++){const i=document.createElement("i");i.style.left=Math.random()*100+"%";i.style.background=COLORS[k%COLORS.length];
     i.style.setProperty("--t",(1.2+Math.random()*1.2).toFixed(2)+"s");i.style.setProperty("--dx",(Math.random()*120-60).toFixed(0)+"px");i.style.setProperty("--r",(Math.random()*720-360).toFixed(0)+"deg");
@@ -627,7 +647,7 @@ function celebrate(){sfx("win");buzz([20,40,20,40,80]);
   links.forEach((l,k)=>setTimeout(()=>{const pl=svg.querySelectorAll("polyline")[k];if(pl){pl.classList.remove("flash");pl.getBoundingClientRect();pl.classList.add("flash")}pulseAlong(l.cells)},k*110));
   L.words.forEach((w,i)=>bump(i,150+(w.r+w.c)*45));setTimeout(confetti,250);if(L.kind==="expert"){setTimeout(confetti,700);setTimeout(confetti,1150)}setTimeout(win,L.kind==="expert"?1700:1150)}
 function reject(a,b,text){session.action();session.log("invalid");[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");d.addEventListener("animationend",()=>d.classList.remove("wrong"),{once:true})});
-  sfx("wrong");buzz([40,50,40]);if(cur)cur.wrong++;logE("wrong");$("msg").textContent=text;drag=null;render()}
+  sfx("wrong");buzz([40,50,40]);streak=0;if(cur)cur.wrong++;logE("wrong");$("msg").textContent=text;drag=null;render()}
 function pathOk(cells,b){const t=W(b),e=cells[cells.length-1];if(e[0]!==t.r||e[1]!==t.c)return false;
   return cells.every((c,i)=>!i||Math.abs(c[0]-cells[i-1][0])+Math.abs(c[1]-cells[i-1][1])===1)}
 function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(a).w,wb=W(b).w,A=wa.toUpperCase(),B=wb.toUpperCase();
@@ -637,7 +657,7 @@ function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(
   if(!r){const other=REL.get(wa)&&REL.get(wa).get(wb);
     return reject(a,b,other?`${A} and ${B} are "${TYPES[other.t].name}", which doesn't count on this board`:`${A} and ${B} don't link`)}
   session.action();links.push({a,b,cells:drag.cells.slice(),color:drag.color,label:r.label,t:r.t});drag=null;
-  sfx("link",r.t);buzz(15);$("msg").textContent="";render();linkJuice(links[links.length-1]);
+  sfx("link",r.t);$("msg").textContent="";render();linkJuice(links[links.length-1]);
   if(L.words.every((w,i)=>deg(i)===w.need)){$("winbox")||setTimeout(celebrate,350)}
 }
 // finger lifted anywhere (or the browser took the touch away): drop the unfinished path
