@@ -542,7 +542,7 @@ function stageUI(){const s=stageOf(level),p=posOf(level),lg=LEAGUES[Math.floor(s
   $("skip").disabled=L.kind==="expert";$("skip").style.opacity=L.kind==="expert"?.45:""}
 function warn(kind){const w=document.createElement("div");w.className="win warn "+kind;w.id="winbox";const s=stageOf(level);
   w.innerHTML=kind==="hard"?`<div><div class="icon">🔥</div><h2>Hard level</h2><p>Tougher than usual.</p><button class="main" id="ok">I'm ready</button></div>`
-    :`<div><div class="icon">★</div><h2>Expert level</h2><p>Big board. No skipping.</p><p>Win: +3 hints and a new colour.</p><button class="main" id="ok">Let's go</button></div>`;
+    :`<div><div class="icon">★</div><h2>Expert level</h2><p>Win: +3 hints and a new colour.</p><button class="main" id="ok">Let's go</button></div>`;
   document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
 function intro(things){const w=document.createElement("div");w.className="win";w.id="winbox";
   const part=x=>x.mix?`<div class="big">Mixed boards</div><p>One board can use <b>more than one kind of link</b>. Any kind shown at the top counts.</p><div class="mixdemo">${[...L.types].map(t=>{const e=TYPES[t].ex.split(" ");return `<div><span>${e[0]}</span><b style="background:#ff7a3d">${TYPES[t].sym}</b><span>${e.slice(2).join(" ")}</span></div>`}).join("")}</div><p>…all on the same board.</p>`
