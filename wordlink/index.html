@@ -65,9 +65,12 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 .sw{appearance:none;width:50px;height:30px;border-radius:999px;background:#ccc;position:relative;cursor:pointer;flex:none;transition:background .15s}
 .sw:checked{background:#2fae5a}.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}.sw:checked::after{left:23px}
 .settings .main{width:100%;margin-top:8px}
-.rock-boulder .rock::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M14 70 Q10 44 30 30 Q46 16 64 24 Q86 30 88 54 Q92 76 70 82 L30 84 Q16 82 14 70Z' fill='%238c86a3' stroke='%233b3552' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M30 40 Q40 30 54 32' stroke='%23c9c3dc' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3Cpath d='M58 54 L66 64 L62 74' stroke='%233b3552' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;width:80%;height:80%;border-radius:0;box-shadow:none}
-.rock-hole .rock{background:#1a1626!important;box-shadow:inset 0 4px 8px rgba(0,0,0,.6)}
-.rock-hole .rock::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cellipse cx='50' cy='54' rx='36' ry='30' fill='%2314101f'/%3E%3Cellipse cx='50' cy='60' rx='30' ry='22' fill='%23000'/%3E%3Cpath d='M18 46 Q50 18 82 46' stroke='%236e6789' stroke-width='4' fill='none' opacity='.6'/%3E%3C/svg%3E") center/contain no-repeat;width:90%;height:90%;border-radius:0;box-shadow:none}
+.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 12px}
+.swatch{aspect-ratio:1;border-radius:12px;border:3px solid transparent;padding:0;background:#3a3354;position:relative;overflow:hidden;cursor:pointer}
+.swatch.on{border-color:#ff7a3d}
+.swatch .cellPrev{position:absolute;inset:5px;border-radius:8px;display:grid;place-items:center;background:#4a4266}
+.swatch .cellPrev::after{content:"";}
+.swatch span{position:absolute;left:0;right:0;bottom:2px;font-size:10px;color:#fff;text-align:center;text-shadow:0 1px 2px #000}
 .win{position:fixed;inset:0;background:rgba(40,25,40,.55);display:grid;place-items:center;z-index:9;padding:20px}
 .win>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
 .win h2{font-size:30px;margin:0 0 6px}
@@ -270,13 +273,37 @@ let level=store.get("level",1),hints=store.get("hints",3),L,links,drag=null,word
 const key=(r,c)=>r+","+c;
 // settings: sound on/off and which sound set, vibration, and (for comparing) how blocked squares look
 const settings=Object.assign({sound:true,set:"beeps",vibe:true,rock:"blob"},store.get("settings",{}));
-const saveSettings=()=>{store.set("settings",settings);document.body.className="rock-"+settings.rock};
-document.body.className="rock-"+settings.rock;
+const svgURL=inner=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>${inner}</svg>`)}") center/contain no-repeat`;
+const STRIPES="repeating-linear-gradient(45deg,#2b2640 0 6px,#332d4a 6px 12px)";
+// each look: the square's background and the drawing on it (null = none)
+const ROCKS={
+  blob:{name:"Grey blob",bg:STRIPES,css:""},
+  boulder:{name:"Boulder",bg:STRIPES,icon:`<path d="M14 70 Q10 44 30 30 Q46 16 64 24 Q86 30 88 54 Q92 76 70 82 L30 84 Q16 82 14 70Z" fill="#8c86a3" stroke="#3b3552" stroke-width="5" stroke-linejoin="round"/><path d="M30 40 Q40 30 54 32" stroke="#c9c3dc" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M58 54 L66 64 L62 74" stroke="#3b3552" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`},
+  blank:{name:"Blank",bg:"transparent",shadow:"none",icon:null},
+  dark:{name:"Dark tile",bg:"#231e33",shadow:"inset 0 3px 6px rgba(0,0,0,.5)",icon:null},
+  stripes:{name:"Stripes",bg:STRIPES,icon:null},
+  hole:{name:"Hole",bg:"#1a1626",shadow:"inset 0 4px 8px rgba(0,0,0,.6)",size:"90%",icon:`<ellipse cx="50" cy="54" rx="36" ry="30" fill="#14101f"/><ellipse cx="50" cy="60" rx="30" ry="22" fill="#000"/><path d="M18 46 Q50 18 82 46" stroke="#6e6789" stroke-width="4" fill="none" opacity=".6"/>`},
+  cross:{name:"Cross",bg:"#2e2843",icon:`<path d="M30 30 L70 70 M70 30 L30 70" stroke="#6e6789" stroke-width="10" stroke-linecap="round"/>`,size:"70%"},
+  pebbles:{name:"Pebbles",bg:STRIPES,icon:`<ellipse cx="36" cy="62" rx="18" ry="13" fill="#7d7698"/><ellipse cx="33" cy="58" rx="9" ry="5" fill="#a29bb8"/><ellipse cx="66" cy="66" rx="14" ry="10" fill="#6e6789"/><ellipse cx="56" cy="38" rx="12" ry="9" fill="#8c86a3"/><ellipse cx="54" cy="35" rx="6" ry="3" fill="#b8b1cc"/>`,size:"85%"},
+  crate:{name:"Crate",bg:STRIPES,icon:`<rect x="14" y="14" width="72" height="72" rx="6" fill="#d9944a" stroke="#6b3d16" stroke-width="5"/><path d="M14 30 H86 M14 70 H86" stroke="#6b3d16" stroke-width="5"/><path d="M22 34 L78 66" stroke="#a9692c" stroke-width="9" stroke-linecap="round"/>`},
+  bush:{name:"Bush",bg:STRIPES,icon:`<circle cx="34" cy="58" r="20" fill="#3f9a4a"/><circle cx="66" cy="58" r="20" fill="#3f9a4a"/><circle cx="50" cy="40" r="22" fill="#4fb25a"/><circle cx="50" cy="66" r="20" fill="#2f7d3a"/><circle cx="44" cy="34" r="6" fill="#7fd68a"/><circle cx="30" cy="52" r="4" fill="#e8457c"/><circle cx="68" cy="46" r="4" fill="#e8457c"/>`},
+  lock:{name:"Padlock",bg:STRIPES,icon:`<rect x="26" y="44" width="48" height="38" rx="8" fill="#f2b705" stroke="#7a5a00" stroke-width="5"/><path d="M36 44 V34 Q36 20 50 20 Q64 20 64 34 V44" fill="none" stroke="#7a5a00" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="60" r="5" fill="#7a5a00"/>`},
+  knot:{name:"Wood knot",bg:STRIPES,icon:`<circle cx="50" cy="54" r="30" fill="#5a3412"/><circle cx="50" cy="48" r="30" fill="#9a6a3a" stroke="#5a3412" stroke-width="4"/><circle cx="50" cy="48" r="20" fill="none" stroke="#7d5128" stroke-width="3"/><circle cx="42" cy="38" r="6" fill="#c89462"/>`}};
+// CSS for one look, scoped to a selector (the board, or a preview swatch)
+function rockCSS(k,sel){const R=ROCKS[k]||ROCKS.blob;if(k==="blob")return `${sel}{background:${STRIPES}!important}`;
+  return `${sel}{background:${R.bg}!important;box-shadow:${R.shadow||"none"}!important}${sel}::after{${R.icon?`background:${svgURL(R.icon)};width:${R.size||"80%"};height:${R.size||"80%"};border-radius:0;box-shadow:none`:"display:none"}}`}
+function applyRock(){let st=$("rockStyle");if(!st){st=document.createElement("style");st.id="rockStyle";document.head.appendChild(st)}st.textContent=rockCSS(settings.rock,"#grid .rock")}
+const saveSettings=()=>{store.set("settings",settings);applyRock()};
+applyRock();
 function sfx(what,arg){if(!settings.sound)return;const set=SFX.SETS[settings.set]||SFX.SETS.beeps;try{set[what](arg)}catch(e){}}
 // phones that support it (Android browsers; iPhones only once this is a real app)
 function buzz(p){if(settings.vibe&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
 // what each level took, for "Send my results": time, wrong links, hints, and how it ended
 const stats=store.get("stats",{});let cur=null;
+// event log: the same kind of events an app's analytics would collect (opens, levels, wrong links, hints, skips, ads)
+const events=store.get("events",[]);
+function logE(e,extra={}){events.push({e,lv:level,t:Date.now(),...extra});if(events.length>3000)events.splice(0,events.length-3000);store.set("events",events)}
+logE("open");
 function record(result){if(!cur)return;const s=Math.round((Date.now()-cur.t0)/1000);
   stats[cur.lv]={r:result,s,w:cur.wrong,h:cur.hints};store.set("stats",stats);cur=null}
 // hints: one for every HINT_EVERY levels won
@@ -292,7 +319,7 @@ function newThings(lv){// what this level introduces compared with all earlier l
   const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});if(firstMix)out.push({mix:true});return lv===1?[]:out}
 function build(){
   document.querySelector('[data-reward]')?.remove();
-  cur={lv:level,t0:Date.now(),wrong:0,hints:0};
+  cur={lv:level,t0:Date.now(),wrong:0,hints:0};logE("start");
   const selected=session.choose(level,LEVELS.length,i=>{const b=levelData(i);return b.d??b.chains*3+b.sol.length+b.n+b.alts});
   L=levelData(selected);
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
@@ -368,7 +395,7 @@ function step(nx){const cells=drag.cells,k=key(...nx);
   if(rockSet.has(k)||occupied().has(k))return false;
   cells.push(nx);sfx("step",cells.length-1);return true}
 function reject(a,b,text){session.action();session.log("invalid");[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");d.addEventListener("animationend",()=>d.classList.remove("wrong"),{once:true})});
-  sfx("wrong");buzz([40,50,40]);if(cur)cur.wrong++;$("msg").textContent=text;drag=null;render()}
+  sfx("wrong");buzz([40,50,40]);if(cur)cur.wrong++;logE("wrong");$("msg").textContent=text;drag=null;render()}
 function pathOk(cells,b){const t=W(b),e=cells[cells.length-1];if(e[0]!==t.r||e[1]!==t.c)return false;
   return cells.every((c,i)=>!i||Math.abs(c[0]-cells[i-1][0])+Math.abs(c[1]-cells[i-1][1])===1)}
 function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(a).w,wb=W(b).w,A=wa.toUpperCase(),B=wb.toUpperCase();
@@ -386,7 +413,7 @@ function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(
 function cancel(){if(drag){drag=null;render()}}
 function end(){if(!drag)return;if(drag.target!=null)finish(drag.target);else cancel()}
 window.addEventListener("pointerup",end);["pointercancel","blur"].forEach(t=>window.addEventListener(t,cancel));g.addEventListener("lostpointercapture",end);
-function win(){session.end("win");record("won");wins++;store.set("wins",wins);
+function win(){session.end("win");logE("win",{s:Math.round((Date.now()-cur.t0)/1000)});record("won");wins++;store.set("wins",wins);
   const earned=wins%HINT_EVERY===0;if(earned){hints++;store.set("hints",hints);$("hc").textContent=hints}
   const left=HINT_EVERY-wins%HINT_EVERY,hintLine=earned?"+1 hint":`Next hint in ${left} level${left>1?"s":""}`;
   sfx("win");buzz([20,40,20,40,80]);
@@ -394,14 +421,21 @@ function win(){session.end("win");record("won");wins++;store.set("wins",wins);
   w.innerHTML=`<div><h2>Linked!</h2><p>${links.map(l=>l.label).join(" · ")}</p><p>${hintLine}</p><button class="main" id="next">Next level</button></div>`;
   document.body.appendChild(w);$("next").onclick=()=>{w.remove();level++;store.set("level",level);build()};$("next").focus()}
 $("reset").onclick=()=>{session.end("reset");build()};
-$("skip").onclick=()=>{session.end("skip");record("skipped");level++;store.set("level",level);build()};
+function offerHint(){logE("ad_offer");session.offer($("msg"),"+1 hint",()=>{logE("ad_watched");hints++;store.set("hints",hints);$("hc").textContent=hints;$("msg").textContent="Hint added"})}
+let skipArmed=null;
+$("skip").onclick=()=>{
+  if(hints<1){if($("msg").querySelector("button"))return;$("msg").textContent=`Skipping costs a hint. You earn one every ${HINT_EVERY} levels you finish.`;offerHint();return}
+  if(!skipArmed){$("skip").textContent="Skip for 1 hint?";skipArmed=setTimeout(()=>{skipArmed=null;$("skip").textContent="Skip level"},3000);return}
+  clearTimeout(skipArmed);skipArmed=null;$("skip").textContent="Skip level";
+  hints--;store.set("hints",hints);$("hc").textContent=hints;logE("skip");
+  session.end("skip");record("skipped");level++;store.set("level",level);build()};
 $("hint").onclick=()=>{
   if(hints<=0){if($("msg").querySelector("button"))return;
     $("msg").textContent=`You earn a hint every ${HINT_EVERY} levels you finish.`;
-    session.offer($("msg"),"+1 hint",()=>{hints++;store.set("hints",hints);$("hc").textContent=hints;$("msg").textContent="Hint added"});return}
+    offerHint();return}
   const k2=(x,y)=>[x,y].sort().join("|"),solKey=new Set(L.sol.map(([x,y])=>k2(x,y)));
   const bad=links.findIndex(l=>!solKey.has(k2(W(l.a).w,W(l.b).w)));
-  session.hint();sfx("hint");if(cur)cur.hints++;hints--;store.set("hints",hints);$("hc").textContent=hints;
+  session.hint();sfx("hint");if(cur)cur.hints++;logE("hint");hints--;store.set("hints",hints);$("hc").textContent=hints;
   if(bad>=0){const l=links[bad];links.splice(bad,1);render();$("msg").textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;return}
   const done=new Set(links.map(l=>k2(W(l.a).w,W(l.b).w)));
   const sp=L.paths.find(p=>!done.has(k2(...p.pair)));if(!sp)return;
@@ -412,7 +446,12 @@ $("hint").onclick=()=>{
 function resultsText(){
   const ls=Object.keys(stats).map(Number).sort((a,b)=>a-b),won=ls.filter(l=>stats[l].r==="won").length,skipped=ls.filter(l=>stats[l].r==="skipped").length;
   const t=s=>s>=60?`${Math.floor(s/60)}m${String(s%60).padStart(2,"0")}s`:`${s}s`;
+  const n=e=>events.filter(x=>x.e===e).length,wonT=ls.filter(l=>stats[l].r==="won").map(l=>stats[l].s);
+  const played=ls.reduce((a,l)=>a+stats[l].s,0),avg=wonT.length?Math.round(wonT.reduce((a,b)=>a+b,0)/wonT.length):0;
+  const days=new Set(events.filter(x=>x.e==="open").map(x=>new Date(x.t).toDateString())).size;
   return [`Word Link results`,`On level ${level}. Won ${won}, skipped ${skipped}. Hints left ${hints}.`,
+    `Opened the game ${n("open")} time${n("open")===1?"":"s"} over ${days} day${days===1?"":"s"}. Played ${t(played)} in all, ${t(avg)} per level won.`,
+    `Wrong links ${n("wrong")}, hints used ${n("hint")}, skips ${n("skip")}, bonus offers seen ${n("ad_offer")}, taken ${n("ad_watched")}.`,``,
     ...ls.map(l=>{const x=stats[l];return `L${l} ${x.r==="won"?"won":"SKIPPED"} ${t(x.s)}, ${x.w} wrong, ${x.h} hint${x.h===1?"":"s"}`})].join("\n")}
 async function sendResults(btn){const text=resultsText();
   if(navigator.share){try{await navigator.share({title:"Word Link results",text});return}catch(e){if(e&&e.name==="AbortError")return}}
@@ -424,20 +463,20 @@ function openSettings(){
     <label class="row">Sound<input type="checkbox" class="sw" id="sSound"${settings.sound?" checked":""}></label>
     <label class="row"><span>Sound style<small id="sNote"></small></span><select id="sSet">${opts}</select></label>
     <label class="row"><span>Vibration<small>${navigator.vibrate?"":"Your browser can't vibrate. iPhones only can once this is an app."}</small></span><input type="checkbox" class="sw" id="sVibe"${settings.vibe?" checked":""}></label>
-    <label class="row"><span>Blocked squares<small>For comparing looks</small></span><select id="sRock"><option value="blob">Grey blob</option><option value="boulder">Boulder</option><option value="hole">Hole</option></select></label>
+    <div class="row" style="margin-bottom:0"><span>Blocked squares<small>Drafts to compare. Tap one, then Done to see it on the board.</small></span></div><div class="swatches" id="sRock">${Object.entries(ROCKS).map(([k,v])=>`<button class="swatch${k===settings.rock?" on":""}" data-k="${k}" aria-label="${v.name}"><div class="cellPrev rock rk-${k}"></div><span>${v.name}</span></button>`).join("")}</div><style>${Object.keys(ROCKS).map(k=>rockCSS(k,".rk-"+k)).join("")}</style>
     <button class="main" id="sSend">Send my results</button>
     <button class="main" id="sDone" style="background:#6e6789;box-shadow:0 3px 0 #4a4560">Done</button></div>`;
   document.body.appendChild(w);
-  const note=()=>$("sNote").textContent=SFX.SETS[settings.set].note;note();$("sRock").value=settings.rock;
+  const note=()=>$("sNote").textContent=SFX.SETS[settings.set].note;note();
   $("sSound").onchange=e=>{settings.sound=e.target.checked;saveSettings();if(settings.sound)sfx("link","C")};
   $("sSet").onchange=e=>{settings.set=e.target.value;saveSettings();note();sfx("link","C")};
   $("sVibe").onchange=e=>{settings.vibe=e.target.checked;saveSettings();buzz(30)};
-  $("sRock").onchange=e=>{settings.rock=e.target.value;saveSettings()};
+  $("sRock").onclick=e=>{const b=e.target.closest(".swatch");if(!b)return;settings.rock=b.dataset.k;saveSettings();logE("look",{to:b.dataset.k});document.querySelectorAll(".swatch").forEach(x=>x.classList.toggle("on",x===b))};
   $("sSend").onclick=e=>sendResults(e.target);
   const close=()=>w.remove();$("sDone").onclick=close;w.onclick=e=>{if(e.target===w)close()}}
 $("gear").onclick=openSettings;
 // links like ...?rock=hole or ?sound=chimes set those options straight away (for sharing a look to compare)
-{const q=new URLSearchParams(location.search);if(["blob","boulder","hole"].includes(q.get("rock"))){settings.rock=q.get("rock");saveSettings()}
+{const q=new URLSearchParams(location.search);if(ROCKS[q.get("rock")]){settings.rock=q.get("rock");saveSettings()}
   if(SFX.SETS[q.get("sound")]){settings.set=q.get("sound");saveSettings()}}
 $("hc").textContent=hints;
 build();
