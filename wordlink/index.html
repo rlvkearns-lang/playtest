@@ -40,7 +40,7 @@ h1{font-size:clamp(22px,7.5vw,30px);line-height:1.05;margin:0;font-weight:700}
 .word.done .pips i{box-shadow:inset 0 0 0 1.5px #fff}
 @keyframes hint{50%{box-shadow:0 0 0 4px #fff,0 0 20px 8px #fff3a0}}
 svg.paths .snap{stroke-width:.34;stroke-dasharray:.5 0 .5 1;animation:snap .9s linear both}
-@keyframes snap{0%,14%,28%{stroke:#f0443e;stroke-dasharray:.5 0 .5 1;opacity:1}7%,21%{stroke:#ffb3ad}42%{stroke-dasharray:.5 0 .5 1;opacity:1}92%{opacity:1}100%{stroke:#f0443e;stroke-dasharray:0 1 0 1;opacity:0}}
+@keyframes snap{0%,14%,28%{stroke-dasharray:.5 0 .5 1;opacity:1}7%,21%{}42%{stroke-dasharray:.5 0 .5 1;opacity:1}92%{opacity:1}100%{stroke-dasharray:0 1 0 1;opacity:0}}
 @keyframes fadeaway{to{opacity:0}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 svg.paths{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
@@ -161,8 +161,9 @@ button{font-family:inherit;font-weight:700}
 .found{flex-wrap:nowrap;min-height:0;height:24px;overflow-x:auto;align-items:center;justify-content:flex-start;scrollbar-width:none}
 .chip{white-space:nowrap;flex:none;font-size:12px;line-height:20px;padding:1px 9px}
 .chip:first-child{margin-left:auto}.chip:last-child{margin-right:auto}
-.msg{font-size:13px;height:36px;min-height:0;line-height:16px;display:flex;justify-content:center;align-items:center;gap:5px}
-.msg button{font-size:12px;min-height:32px;padding:0 6px;margin:0!important}
+.msg{font-size:17px;font-weight:600;height:48px;min-height:0;line-height:20px;display:flex;justify-content:center;align-items:center;gap:5px}
+.msg .note{padding:4px 14px;border-radius:14px;color:#fff;background:#c23a2e;text-wrap:balance;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}.msg .note.good{background:#1d7f45}
+.msg button{font-size:15px;min-height:32px;padding:0 6px;margin:0!important}
 .btns{flex-wrap:nowrap;gap:8px}
 .btns button{display:flex;justify-content:center;align-items:center;flex:1;padding:0 4px;font-size:15px;white-space:nowrap;min-height:46px}
 .btns svg{margin-right:5px;width:17px}
@@ -173,9 +174,9 @@ main>button{min-height:28px;font-size:12px!important;opacity:.82}
 .win:not(.settings,.map) .main{width:100%;margin-top:10px}
 .win:not(.settings,.map,.warn) h2:before{content:'✦';display:block;font:32px/1.5 system-ui;color:var(--accent)}
 dialog button{background:#282540;color:white}
-@media(max-height:740px){main{gap:4px;padding-top:5px}.types .type,.types.compact .type{padding:2px 5px}.stagebar{margin:1px 0}.found{height:21px}.msg{height:31px}.btns button{min-height:42px}}
+@media(max-height:740px){main{gap:4px;padding-top:5px}.types .type,.types.compact .type{padding:2px 5px}.stagebar{margin:1px 0}.found{height:21px}.msg{height:46px;font-size:16px;line-height:19px}.btns button{min-height:42px}}
 @media(max-width:360px){.logo{display:none}.gear{width:34px}.types .type,.types.compact .type{font-size:11px}.btns button{font-size:13px}.lvl{font-size:12px}.btns svg{display:none}}
-@media(max-height:620px){.found:empty,.msg:empty{display:none}main{gap:3px}.types .type,.types.compact .type{padding:1px 3px;font-size:11px}.stagebar{margin:0}.msg{font-size:12px}.tag{line-height:1}}
+@media(max-height:620px){.found:empty,.msg:empty{display:none}main{gap:3px}.types .type,.types.compact .type{padding:1px 3px;font-size:11px}.stagebar{margin:0}.msg{font-size:15px;line-height:18px;height:42px}.tag{line-height:1}}
 :root{--font:Fredoka,"Arial Rounded MT Bold",system-ui,sans-serif;--ink:#322057;--card:#fff9ed;--accent:#ff5a40}
 h1{font-size:clamp(21px,7vw,33px);transform:rotate(-3deg);text-shadow:0 2px white}
 .logo{color:#ee472f}.lvl,.gear{background:#fff9ed;box-shadow:0 3px #e4a87f}
@@ -901,9 +902,9 @@ function step(nx){const cells=drag.cells,k=key(...nx);
   cells.push(nx);drag.lastT=null;sfx("step",cells.length-1);return true}
 const NS="http://www.w3.org/2000/svg";
 // a hint takes a wrong line away: it turns red, snaps in the middle and pulls back into its two words
-function snapAway(l){const p=line(l.cells,"#f0443e","snap");p.setAttribute("pathLength","1");setTimeout(()=>p.remove(),950);
-  [l.a,l.b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");setTimeout(()=>d.classList.remove("wrong"),500)});
-  setTimeout(()=>{sfx("unlink");buzz(25);sparks(l.cells[Math.floor(l.cells.length/2)],"#f0443e",14)},380)}
+function snapAway(l,color="#f0443e"){const p=line(l.cells,color,"snap");p.setAttribute("pathLength","1");setTimeout(()=>p.remove(),950);
+  if(color==="#f0443e")[l.a,l.b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");setTimeout(()=>d.classList.remove("wrong"),500)});
+  setTimeout(()=>{sfx("unlink");buzz(25);sparks(l.cells[Math.floor(l.cells.length/2)],color,14)},380)}
 function bump(i,delay=0){const d=el(W(i).r,W(i).c);setTimeout(()=>{d.classList.remove("bump");void d.offsetWidth;d.classList.add("bump");d.addEventListener("animationend",()=>d.classList.remove("bump"),{once:true})},delay)}
 function pulseAlong(cells,delay=0){setTimeout(()=>{if(!fx)return;const p=document.createElementNS(NS,"polyline");p.setAttribute("points",cells.map(c=>pt(c).join(",")).join(" "));
   p.setAttribute("pathLength","1");p.setAttribute("class","pulse");p.setAttribute("stroke-width",".2");fx.appendChild(p);setTimeout(()=>p.remove(),600)},delay)}
@@ -1114,7 +1115,8 @@ $("hint").onclick=()=>{
     store.set(slot("hinted"),{b:id,k:told.concat(what,h.way!=null?[linkKey(links[h.way])]:[])}); // seeing that link's new route is part of the same hint
     session.hint();if(cur)cur.hints++;if(dayRun){dayRun.h++;dayTick()}logE("hint");if(!freeHints())hints--;store.set("hints",hints);showHints()}
   sfx("hint");unzoom();const off=h.bad??h.way;
-  if(off!=null){const l=links[off];links.splice(off,1);render();snapAway(l);$("msg").textContent=h.way!=null?`"${l.label}" is right, but that line is in the way.`:`"${l.label}" is a real link, but it isn't part of the answer.`;return}
+  if(off!=null){const l=links[off];links.splice(off,1);render();const n=document.createElement("span"),good=h.way!=null;snapAway(l,good?"#2fae5a":undefined);n.className=good?"note good":"note"; // green: the words were right
+    n.textContent=good?`"${l.label}" is right! Draw it another way.`:`"${l.label}" is a real link, but it isn't part of the answer.`;$("msg").replaceChildren(n);return}
   svg.querySelectorAll(".ghost").forEach(x=>x.remove());const gl=line(h.path,"#fff","ghost");setTimeout(()=>gl.remove(),3000);
   h.show.pair.forEach(w=>{const x=L.words.find(o=>o.w===w),d=el(x.r,x.c);d.classList.remove("hint");void d.offsetWidth;d.classList.add("hint")});
   $("msg").textContent=`Try ${h.show.pair[0].toUpperCase()} and ${h.show.pair[1].toUpperCase()}`};
@@ -1182,7 +1184,7 @@ let built=false;
 function showHome(){dayTick();dayButtons();const s=stageOf(level),p=posOf(level);showHints();$("hPlay").textContent=allDone()?"More levels soon":"Level "+level;$("hPlay").disabled=allDone();
   const lg=$("hLeague");lg.textContent=stageName(s);lg.style.background=LEAGUES[Math.floor(s/4)][1];
   $("hBar").innerHTML=[...Array(10)].map((_,k)=>`<i class="${k<p?"d":k===p?"c":""}${k===9?" x":""}"></i>`).join("");
-  const boss=stageOf(level)%4===3?"Monster":"Expert";$("hNext").textContent=allDone()?"You beat them all!":p===9?(boss==="Monster"?"Monster level next":"★ Expert level next"):`${9-p} level${9-p===1?"":"s"} to the ${boss}`;
+  const boss=stageOf(level)%4===3?"Monster":"Expert";$("hNext").textContent=allDone()?"You beat them all!":p===9?`The ${boss} is next!`:`${9-p} more level${9-p===1?"":"s"} until the ${boss}`;
   $("home").classList.remove("gone");dayTick()}
 $("hGear").innerHTML=$("gear").innerHTML;$("hGear").onclick=tap(openSettings);$("hMap").onclick=tap(openMap);
 $("hPlay").onclick=()=>{sfx("play");buzz(12);$("home").classList.add("gone");if(mode)leaveDay();if(!built){built=true;build()}};
