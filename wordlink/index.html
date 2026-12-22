@@ -253,7 +253,8 @@ h1{transform:none;text-shadow:none}
 .ex i{width:34px;height:12px;background:var(--c);position:relative;z-index:2;font-style:normal}
 .ex b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:30px;height:30px;display:grid;place-items:center;border:4px solid var(--c);border-radius:50%;background:#fff;color:var(--c);font-size:16px}
 .ex.three span{font-size:18px;padding:13px 10px}.ex.three i{width:26px}
-.ex em{position:absolute;top:3px;left:0;right:0;font:700 9px system-ui;letter-spacing:3px}
+.tri{position:relative;height:150px;margin:0 0 22px}.tri svg{position:absolute;inset:0;width:100%;height:100%}.tri span{position:absolute;transform:translate(-50%,-50%);background:#fff;border-radius:12px;padding:12px 9px;font-weight:700;font-size:17px;color:#2d1f55;box-shadow:0 4px 0 #d8cdbb}
+.ex em,.tri em{position:absolute;top:3px;left:0;right:0;font:700 9px system-ui;letter-spacing:3px}
 .top h1{display:none}
 #home{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;padding:max(14px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%23efe3d6' opacity='.55'/%3E%3C/svg%3E") 0 0/64px 64px,var(--page,#f8f1ea)}
@@ -636,9 +637,9 @@ const W=i=>L.words[i];
 
 function levelData(lv){return LEVELS[(lv-1)%LEVELS.length]}
 function newThings(lv){// what this level introduces compared with all earlier levels
-  if(lv>LEVELS.length)return[];const seen=new Set();let chains=false;
-  for(let k=0;k<lv-1;k++){[...LEVELS[k].types].forEach(t=>seen.add(t));if(LEVELS[k].chains)chains=true}
-  const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});return out}
+  if(lv>LEVELS.length)return[];const seen=new Set();let chains=false,triple=false;const has3=L=>L.words.some(w=>w.need>2);
+  for(let k=0;k<lv-1;k++){if(has3(LEVELS[k]))triple=true;[...LEVELS[k].types].forEach(t=>seen.add(t));if(LEVELS[k].chains)chains=true}
+  const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});if(has3(cur)&&!triple)out.push({triple:true});return out}
 function build(){
   if(allDone()){built=false;return showHome()} // every level beaten: wait at home for the next update
   document.querySelector('[data-reward]')?.remove();
@@ -662,8 +663,9 @@ function build(){
   svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","paths");svg.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);svg.setAttribute("preserveAspectRatio","none");g.appendChild(svg);
   fx=document.createElementNS("http://www.w3.org/2000/svg","svg");fx.setAttribute("class","fx");fx.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);fx.setAttribute("preserveAspectRatio","none");g.appendChild(fx);
   $("lvl").textContent="Level "+level;$("msg").textContent="";fit();render();
-  const nt=newThings(level);if(nt.length&&!store.get("intro"+level,false)){store.set("intro"+level,true);intro(nt)}
-  else if((L.kind==="hard"||L.kind==="expert")&&!store.get("warn"+level,false)){store.set("warn"+level,true);warn(L.kind)}
+  // a level that teaches something shows that card first, then its Hard, Expert or Monster card
+  const nt=newThings(level),warnNext=()=>{if((L.kind==="hard"||L.kind==="expert")&&!store.get("warn"+level,false)){store.set("warn"+level,true);warn(L.kind)}};
+  if(nt.length&&!store.get("intro"+level,false)){store.set("intro"+level,true);intro(nt,warnNext)}else warnNext()
 }
 function stageUI(){const s=stageOf(level),p=posOf(level),lg=LEAGUES[Math.floor(s/4)];
   $("league").textContent=stageName(s);$("league").style.background=lg[1];
@@ -677,14 +679,15 @@ function warn(kind){const w=document.createElement("div");w.className="win warn 
     :L.monster?`<div><div class="icon">${MONSTER}</div><h2>Monster level</h2><p>Beat it to reach ${level>=STAGES*10?"the end":LEAGUES[Math.floor(s/4)+1][0]}.</p><button class="main" id="ok">Let's go</button></div>`
     :`<div><div class="icon">★</div><h2>Expert level</h2><p>Win: +3 hints${themeAt(s)>0?" and a new colour":""}.</p><button class="main" id="ok">Let's go</button></div>`;
   document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
-function intro(things){const w=document.createElement("div");w.className="win intro";w.id="winbox";
+function intro(things,then){const w=document.createElement("div");w.className="win intro";w.id="winbox";
   // title, example words, link symbol, line colour
   const CARD={C:["Make a word",["RAIN","BOW"],"+","#ff7a3d"],O:["Link opposites",["HOT","COLD"],"↔","#9b5de5"],S:["Link words that match",["BIG","LARGE"],"=","#2fa8e8"],
     P:["Link famous pairs",["SALT","PEPPER"],"&amp;","#e0a100"],chain:["Two dots, two links",["SUN","LIGHT","HOUSE"],"+","#ff7a3d"]};
-  const part=x=>{const [title,ws,sym,col]=CARD[x.chain?"chain":x.t],three=ws.length>2;
+  const tri=()=>`<h2>Three dots, three links</h2><div class="tri"><svg viewBox="0 0 260 150" aria-hidden="true"><path d="M130 75H46M130 75H214M130 75V128" fill="none" stroke="#ff7a3d" stroke-width="12"/></svg><span style="left:50%;top:44%"><em>●●●</em>SNOW</span><span style="left:15%;top:44%">BALL</span><span style="left:85%;top:44%">FALL</span><span style="left:50%;top:86%">FLAKE</span></div>`;
+  const part=x=>{if(x.triple)return tri();const [title,ws,sym,col]=CARD[x.chain?"chain":x.t],three=ws.length>2;
     return `<h2>${title}</h2><div class="ex${three?" three":""}" style="--c:${col}">${ws.map((t,k)=>`<span>${three&&k===1?"<em>●●</em>":""}${t}</span>`).join(`<i><b>${sym}</b></i>`)}</div>`};
   w.innerHTML=`<div>${things.map(part).join("")}<button class="main" id="ok" disabled>Got it</button></div>`;
-  document.body.appendChild(w);$("ok").onclick=()=>w.remove();setTimeout(()=>{const b=w.querySelector("#ok");if(b)b.disabled=false},1500)} // a moment to read it before it can be tapped away
+  document.body.appendChild(w);$("ok").onclick=()=>{w.remove();then()};setTimeout(()=>{const b=w.querySelector("#ok");if(b)b.disabled=false},1500)} // a moment to read it before it can be tapped away
 // keep the whole board and the buttons under it on screen without scrolling
 function fit(){
   if(!L || !cellEls?.length)return;
