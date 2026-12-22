@@ -47,7 +47,7 @@ svg.paths{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-eve
 svg.paths polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ghost{stroke:#fff;stroke-dasharray:.12 .18;opacity:.85}
 .found{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;justify-content:center}
-.chip{border-radius:999px;padding:4px 12px;color:#fff;font-weight:600;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.chip{border-radius:999px;padding:4px 12px;color:#fff;font-weight:600}.chip.new{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{from{transform:scale(.3)}to{transform:none}}
 /* feel: tiles bounce when linked, a light runs along a new line, sparks fly, confetti on a win */
 .word.bump{animation:bump .38s cubic-bezier(.3,1.8,.5,1)}
@@ -69,7 +69,8 @@ svg.fx{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events
 button{font:600 16px Fredoka,system-ui,sans-serif;min-height:44px;border-radius:14px;border:0;padding:0 16px;background:#fff;color:var(--ink);cursor:pointer;box-shadow:none}
 button.main{background:#ff7a3d;color:#fff}
 button.main:active,.get:active{transform:scale(.97)}
-button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
+html:not(.keys) button:focus-visible{outline:none}
+.keys button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 .msg{min-height:24px;text-align:center}
 .how{font-size:15px;opacity:.85;margin:0}
 .gear{background:#fff;border:0;border-radius:999px;width:40px;height:40px;font-size:20px;box-shadow:0 3px 0 rgba(0,0,0,.12);cursor:pointer;padding:0}
@@ -129,7 +130,7 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 .win>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
 .win h2{font-size:30px;margin:0 0 6px}
 .win .big{font-size:26px;font-weight:700;margin:8px 0;color:#d9622b}
-@media(prefers-reduced-motion:reduce){svg.paths .snap{animation:fadeaway .9s both}.word.wrong,.word.hint,.chip{animation:none}}
+@media(prefers-reduced-motion:reduce){svg.paths .snap{animation:fadeaway .9s both}.word.wrong,.word.hint,.chip.new{animation:none}}
 body{font-family:var(--font);color:var(--ink);margin:0}
 main{height:100vh;height:100dvh;padding:max(clamp(8px,2.2vh,20px),env(safe-area-inset-top)) clamp(10px,3.2vw,18px) max(6px,env(safe-area-inset-bottom));gap:clamp(4px,1vh,10px);max-width:540px;justify-content:center}
 main>*{flex:none}
@@ -718,7 +719,9 @@ function render(){
     const pipHTML=L.chains?Array.from({length:w.need},(_,k)=>`<i style="${mine[k]?`background:${mine[k].color}`:""}"></i>`).join(""):"";
     const pipsEl=d.querySelector(".pips");if(pipsEl.innerHTML!==pipHTML)pipsEl.innerHTML=pipHTML});
   const chips=links.map(l=>`<span class="chip" style="background:${l.color}">${TYPES[l.t].name}: ${l.label}</span>`).join("");
-  if($("found").dataset.k!==chips){$("found").dataset.k=chips;$("found").innerHTML=chips}
+  // only a new link's label pops in, and the list slides along to show it
+  const F=$("found");if(F.dataset.k!==chips){const had=new Set([...F.children].map(c=>c.textContent));F.dataset.k=chips;F.innerHTML=chips;
+    const fresh=[...F.children].filter(c=>!had.has(c.textContent));fresh.forEach(c=>c.classList.add("new"));if(fresh.length)F.scrollLeft=F.scrollWidth}
 }
 function cellFrom(e){const g=$("grid").getBoundingClientRect();const c=Math.floor((e.clientX-g.left)/g.width*L.n),r=Math.floor((e.clientY-g.top)/g.height*L.n);
   return r<0||c<0||r>=L.n||c>=L.n?null:[r,c]}
@@ -1014,6 +1017,8 @@ function openSettings(){
     if($("sSend"))$("sSend").onclick=e=>sendResults(e.target); // playtest only: not in the app
   const close=()=>w.remove();$("sDone").onclick=close;w.onclick=e=>{if(e.target===w)close()}}
 // quicker while testing: tap the level number above the board
+// show the focus ring only for people using a keyboard
+addEventListener("keydown",()=>document.documentElement.classList.add("keys"),true);addEventListener("pointerdown",()=>document.documentElement.classList.remove("keys"),true);
 $("lvl").onclick=()=>{if(!TESTING())return;openSettings();$("sLevel").focus();$("sLevel").select()};
 const tap=f=>()=>{sfx("menu");buzz(10);f()}; // menu buttons: a light pop
 $("gear").onclick=tap(openSettings);
