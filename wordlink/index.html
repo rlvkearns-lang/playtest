@@ -312,6 +312,8 @@ const SFX=(()=>{
       unlink(){note(520,.12,.05,"triangle",{to:300})},
       wrong(){note(233,.12,.05,"square",{attack:.01});note(185,.18,.05,"square",{at:.11,attack:.01})},
       hint(){this._b(880,.12,.05);this._b(1175,.16,.05,.1)},
+      // tapping Leagues: a lighter two-note pop, same family as play
+      menu(){noise(.02,.04,3000,1.2);this._b(659,.1,.05);this._b(988,.14,.045,.07)},
       // tapping the Level button: a quick rising pop with a sparkle on top
       play(){noise(.025,.05,3200,1.2);note(392,.14,.07,"triangle",{to:784,attack:.004});this._b(784,.12,.05,.09);this._b(1175,.16,.045,.15);note(2349,.12,.018,"sine",{at:.2})},
       win(){[0,4,7,12,16].forEach((k,i)=>this._b(semi(523,k),.2,.065,i*.09));
@@ -767,7 +769,7 @@ function showHome(){const s=stageOf(level),p=posOf(level);$("hHints").textConten
   $("hBar").innerHTML=[...Array(10)].map((_,k)=>`<i class="${k<p?"d":k===p?"c":""}${k===9?" x":""}"></i>`).join("");
   $("hNext").textContent=p===9?"★ Expert level next":`${9-p} level${9-p===1?"":"s"} to the Expert`;
   $("home").style.backgroundColor=getComputedStyle(document.body).backgroundColor;$("home").classList.remove("gone")}
-$("hGear").innerHTML=$("gear").innerHTML;$("hGear").onclick=openSettings;$("hMap").onclick=openMap;
+$("hGear").innerHTML=$("gear").innerHTML;$("hGear").onclick=openSettings;$("hMap").onclick=()=>{sfx("menu");buzz(10);openMap()};
 $("hPlay").onclick=()=>{sfx("play");buzz(12);$("home").classList.add("gone");if(!built){built=true;build()}};
 $("homeBtn").onclick=showHome;
 showHome();
