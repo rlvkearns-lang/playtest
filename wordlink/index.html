@@ -77,7 +77,8 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 .win.settings>div{text-align:left;max-width:360px;width:100%}
 .settings h2{text-align:center}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0;font-weight:600}
-.jump{display:flex;gap:6px}.jump input{width:72px;font:inherit;font-size:16px;padding:8px;border:2px solid #ddd;border-radius:10px;text-align:center}.jump button{font:inherit;padding:8px 14px;border:0;border-radius:10px;background:var(--accent);color:#fff}
+.free{display:flex;align-items:center;gap:8px;line-height:1.15}.free .sw{flex:none}#sJump{margin:10px 0}
+.jump{display:flex;align-items:center;gap:6px}.jump input{width:62px;font:inherit;font-size:16px;padding:8px;border:2px solid #ddd;border-radius:10px;text-align:center}.jump button{font:inherit;padding:8px 14px;border:0;border-radius:10px;background:var(--accent);color:#fff}
 .row small{display:block;font-weight:400;opacity:.7;font-size:13px}
 .row select{min-width:120px;font:inherit;padding:6px 8px;border-radius:10px;border:2px solid #ddd;background:#fff}
 .sw{appearance:none;width:50px;height:30px;border-radius:999px;background:#ccc;position:relative;cursor:pointer;flex:none;transition:background .15s}
@@ -986,7 +987,7 @@ async function sendResults(btn){const text=resultsText();
   if(navigator.share){try{await navigator.share({title:"Linktionary results",text});return}catch(e){if(e&&e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied! Paste it in a message"}catch(e){prompt("Copy this and send it:",text)}}
 // jump to any level while testing: in the app until ADCFG.live is true, in a browser only with #test on the address
-const testRow=()=>TESTING()?`<form class="row" id="sJump"><span>Go to level<small>Only while testing</small></span><span class="jump"><input id="sLevel" type="number" inputmode="numeric" min="1" max="${LEVELS.length}" value="${level}" aria-label="Level"><button>Go</button></span></form><label class="row">Unlimited hints<input type="checkbox" class="sw" id="sFree"${freeHints()?" checked":""}></label>`:"";
+const testRow=()=>TESTING()?`<form class="row" id="sJump"><label class="free">∞ hints<input type="checkbox" class="sw" id="sFree"${freeHints()?" checked":""}></label><span class="jump">Level<input id="sLevel" type="number" inputmode="numeric" min="1" max="${LEVELS.length}" value="${level}" aria-label="Go to level"><button>Go</button></span></form>`:"";
 function jumpTo(n){level=Math.min(LEVELS.length,Math.max(1,Math.round(n)||level));store.set("level",level);["warn","intro"].forEach(k=>store.set(k+level,false));
   $("winbox")?.remove();$("home").classList.add("gone");built=true;build()}
 function openSettings(){
