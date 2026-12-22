@@ -248,8 +248,8 @@ h1{transform:none;text-shadow:none}
 .ex.three span{font-size:18px;padding:13px 10px}.ex.three i{width:26px}
 .ex em{position:absolute;top:3px;left:0;right:0;font:700 9px system-ui;letter-spacing:3px}
 .top h1{display:none}
-#home{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;padding:max(14px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));background-color:#f8f1ea;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%23efe3d6' opacity='.55'/%3E%3C/svg%3E");background-size:64px 64px}
+#home{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;padding:max(14px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%23efe3d6' opacity='.55'/%3E%3C/svg%3E") 0 0/64px 64px,var(--page,#f8f1ea)}
 #home.gone{display:none}
 .htop{width:100%;max-width:520px;display:flex;justify-content:center;position:relative;min-height:46px;align-items:center}
 .htop .gear{position:absolute;right:0;top:0}
@@ -576,7 +576,7 @@ const THEMES=[["Pop", "#493081", "#6248a0", "#594095", "#f8f1ea"],
   ["Gold Leaf","#4a3b14","#5e4b1c","#574619","linear-gradient(#fff1c9,#fff9e6)"],["Diamond","#22314f","#2f4268","#2b3d60","linear-gradient(135deg,#e8f6ff,#f6efff,#e8fff8)"]];
 const themeUnlocked=i=>i===0||cleared.includes(i-1);
 function applyTheme(){const t=THEMES[settings.theme]||THEMES[0],r=document.documentElement.style;
-  r.setProperty("--board",t[1]);r.setProperty("--cell",t[2]);r.setProperty("--cell2",t[3]);document.body.style.background=t[4];document.body.style.color=settings.theme?"var(--ink)":""}
+  r.setProperty("--board",t[1]);r.setProperty("--cell",t[2]);r.setProperty("--cell2",t[3]);document.body.style.background=t[4];r.setProperty("--page",t[4]);document.body.style.color=settings.theme?"var(--ink)":""}
 if(!(settings.theme>=0&&themeUnlocked(settings.theme)))settings.theme=0;applyTheme();
 // hints: one for every HINT_EVERY levels won
 const HINT_EVERY=5;let wins=store.get("wins",0);
@@ -910,7 +910,7 @@ function showHome(){const s=stageOf(level),p=posOf(level);$("hHints").textConten
   const lg=$("hLeague");lg.textContent=stageName(s);lg.style.background=LEAGUES[Math.floor(s/4)][1];
   $("hBar").innerHTML=[...Array(10)].map((_,k)=>`<i class="${k<p?"d":k===p?"c":""}${k===9?" x":""}"></i>`).join("");
   $("hNext").textContent=p===9?"★ Expert level next":`${9-p} level${9-p===1?"":"s"} to the Expert`;
-  $("home").style.backgroundColor=getComputedStyle(document.body).backgroundColor;$("home").classList.remove("gone")}
+  $("home").classList.remove("gone")}
 $("hGear").innerHTML=$("gear").innerHTML;$("hGear").onclick=tap(openSettings);$("hMap").onclick=tap(openMap);
 $("hPlay").onclick=()=>{sfx("play");buzz(12);$("home").classList.add("gone");if(!built){built=true;build()}};
 $("homeBtn").onclick=tap(showHome);
