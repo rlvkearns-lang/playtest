@@ -275,6 +275,8 @@ h1{transform:none;text-shadow:none}
 .hplay,.hsec{border-radius:999px;min-height:64px;font-size:28px;font-weight:700;color:#fff;background:#f29a1f;box-shadow:none}
 .hsec{min-height:54px;font-size:22px;background:#8f9ff0}
 .hrow{display:flex;gap:12px}.hrow .hsec{flex:1;position:relative;min-width:0}#hDaily{background:#23965e}#hBoss{background:#6b3fc4;display:flex;align-items:center;justify-content:center;gap:10px}#hBoss svg{width:30px;height:30px}#hDaily[hidden],#hBoss[hidden]{display:none}
+#hDaily.locked{background:#77717f;line-height:1.1}#hDaily.locked span,#hDaily.locked small{display:block}#hDaily.locked span{font-size:19px}#hDaily.locked small{font-size:13px;font-weight:600}#hDaily.locked:active{transform:none}
+#hDaily.nudge{animation:nudge .35s}@keyframes nudge{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
 .fire{position:absolute;right:-4px;top:-10px;background:#fff;color:#c2410c;font-size:15px;line-height:26px;padding:0 9px;border-radius:99px}
 .win.day .big{font-size:44px;font-weight:700;margin:2px 0;color:#322057}.win.day .main+.main{margin-top:10px}.win.day .icon svg{width:84px;height:84px}@media(max-height:640px){.win.day .icon svg{width:60px;height:60px}.win.day .icon{margin:0}.win.day h2{font-size:26px}.win.day p{margin:4px 0}}
 .hplay:active,.hsec:active{transform:scale(.97)}
@@ -659,7 +661,7 @@ const dayDone=(m,no)=>dayStore(m).last===no;
 const streakNow=()=>{const s=dayStore("daily");return s.last!=null&&today()-s.last<=2&&today()>=s.last?s.streak:0};
 const dayName=(m,no)=>m==="daily"?"Daily "+(no+1):"Monster "+(no+1);
 const clock=ms=>{const s=Math.max(1,Math.round(ms/1000)),p=x=>String(x).padStart(2,"0");return s>=3600?`${Math.floor(s/3600)}:${p(Math.floor(s/60)%60)}:${p(s%60)}`:`${Math.floor(s/60)}:${p(s%60)}`};
-const hintWord=n=>n?n+" hint"+(n>1?"s":""):"no hints";
+const hintWord=n=>n?n+" hint"+(n>1?"s":""):""; // a solve without hints just shows the time
 // time only counts while the board is on screen
 const onBoard=()=>!!dayRun&&!!mode&&!document.hidden&&$("home").classList.contains("gone");
 function dayTick(){if(!dayRun||dayRun.over)return;const n=Date.now();if(dayRun.at)dayRun.t+=Math.max(0,Math.min(n-dayRun.at,15000));dayRun.at=onBoard()?n:0;store.set("run_"+dayRun.m,{no:dayRun.no,t:dayRun.t,h:dayRun.h})}
@@ -671,19 +673,25 @@ function leaveDay(){dayTick();mode="";dayRun=null}
 function daySolved(){dayTick();dayRun.over=true;const {m,no,t,h}=dayRun,s=dayStore(m);if(s.last===no)return;
   const gap=s.last==null?null:no-s.last;s.streak=gap===1||gap===2?s.streak+1:gap<0?s.streak:1;s.best=Math.max(s.best,s.streak);s.count++;s.last=no;s.t=t;s.h=h;store.set("day_"+m,s);store.set("run_"+m,null);
   logE("day_win",{no,s:Math.round(t/1000),h});if(m==="boss")hints+=3;else{wins++;store.set("wins",wins);if(wins%HINT_EVERY===0){hints++;s.plus=true;store.set("day_"+m,s)}else if(s.plus){delete s.plus;store.set("day_"+m,s)}}store.set("hints",hints);showHints()}
-function shareText(m){const s=dayStore(m),st=m==="daily"&&s.streak>1?`\n${s.streak} day streak`:"";
-  return (m==="daily"?`Linktionary Daily ${s.last+1}: solved in `:`Linktionary Monster ${s.last+1}: beaten in `)+`${clock(s.t)}, ${hintWord(s.h)}${st}`+(SHARE_URL?"\n"+SHARE_URL:"")}
+function shareText(m){const s=dayStore(m),st=m==="daily"&&s.streak>1?`\n${s.streak} days in a row`:"";
+  return `I ${m==="daily"?"solved Linktionary Daily":"beat Linktionary Monster"} ${s.last+1} in ${clock(s.t)}${s.h?" with "+hintWord(s.h):""}${st}`+(SHARE_URL?"\n"+SHARE_URL:"")}
 const SHARE_URL=""; // the App Store link goes here once there is one
 async function shareDay(m,btn){const text=shareText(m),P=NATIVE&&Capacitor.Plugins&&Capacitor.Plugins.Share;logE("share");
   if(P){try{await P.share({text})}catch(e){}return}
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied!"}catch(e){prompt("Copy this:",text)}}
 function dayCard(m,won){const s=dayStore(m),w=document.createElement("div");w.className="win day"+(m==="boss"?" boss":"")+(won?" rise":"");w.id="winbox";
-  const extra=m==="boss"?(won?"+3 hints":""):won&&s.plus?"+1 hint":"";
-  w.innerHTML=`<div>${m==="boss"?`<div class="icon">${MONSTER}</div>`:""}<h2>${m==="daily"?dayName(m,s.last):"Monster beaten!"}</h2><p class="big">${clock(s.t)}</p><p>${hintWord(s.h)}${m==="daily"&&s.streak>1?` · 🔥 ${s.streak} days`:""}</p>${extra?`<p>${extra}</p>`:""}
+  const line=[hintWord(s.h),m==="daily"&&s.streak>1?`🔥 ${s.streak} days`:""].filter(Boolean).join(" · "),extra=m==="boss"?(won?"+3 hints":""):won&&s.plus?"+1 hint":"";
+  w.innerHTML=`<div>${m==="boss"?`<div class="icon">${MONSTER}</div>`:""}<h2>${m==="daily"?dayName(m,s.last):"Monster beaten!"}</h2><p class="big">${clock(s.t)}</p>${line?`<p>${line}</p>`:""}${extra?`<p>${extra}</p>`:""}
     <button class="main" id="dShare">Share</button><button class="main" id="dDone" style="background:#6e6789;color:#fff">Done</button></div>`;
   document.body.appendChild(w);$("dShare").onclick=e=>{buzz(10);shareDay(m,e.currentTarget)};$("dDone").onclick=()=>{sfx("menu");w.remove();if(won){leaveDay();showHome()}}}
-function dayButtons(){const open=level>=DAILY_FROM&&today()>=0,b=$("hDaily"),x=$("hBoss"),no=dayNo("boss"),st=streakNow();b.hidden=!open;x.hidden=!open||no<0;if(!open)return;
+// shown once, right after the level that opens the daily
+function dailyUnlocked(){const w=document.createElement("div");w.className="win day rise";w.id="winbox";
+  w.innerHTML=`<div><h2>Daily unlocked!</h2><p>A new board every day.</p><button class="main" id="uPlay">Play today's</button><button class="main" id="uNext" style="background:#6e6789;color:#fff">Level ${level+1}</button></div>`;
+  document.body.appendChild(w);buzz([20,30,40]);const go=f=>()=>{sfx("play");buzz(12);w.remove();f()};
+  $("uPlay").onclick=go(()=>{level++;store.set("level",level);openDay("daily")});$("uNext").onclick=go(()=>afterWin(levelUp))}
+function dayButtons(){const open=level>=DAILY_FROM&&today()>=0,b=$("hDaily"),x=$("hBoss"),no=dayNo("boss"),st=streakNow();b.hidden=today()<0;x.hidden=!open||no<0;b.classList.toggle("locked",!open);b.setAttribute("aria-disabled",!open);
+  if(!open){b.innerHTML=`<span>🔒 Daily</span><small>After level ${DAILY_FROM-1}</small>`;return}
   b.innerHTML=`Daily${dayDone("daily",today())?" ✓":""}${st>1?`<span class="fire" aria-label="${st} day streak">🔥${st}</span>`:""}`;
   if(no>=0)x.innerHTML=`${MONSTER}<span>Weekend monster${dayDone("boss",no)?" ✓":""}</span>`}
 
@@ -933,7 +941,7 @@ function stageWin(){const s=stageOf(level);if(!cleared.includes(s)){cleared.push
   at(big?2700:1500,()=>w.classList.add("ready"));
   w.onclick=e=>{if(w.classList.contains("ready")||w.classList.contains("still")||e.target.closest("button"))return;timers.forEach(clearTimeout);w.classList.add("still");sfx("rank",big)};
   if($("tryTheme"))$("tryTheme").onclick=e=>{settings.theme=ti;saveSettings();applyTheme();e.currentTarget.querySelector("span").textContent=th[0]+" ✓";sfx("menu");buzz(10)};
-  $("next").onclick=()=>{timers.forEach(clearTimeout);sfx("play");buzz(12);w.remove();afterWin(levelUp)}}
+  $("next").onclick=()=>{timers.forEach(clearTimeout);sfx("play");buzz(12);w.remove();if(level===DAILY_FROM-1&&today()>=0)dailyUnlocked();else afterWin(levelUp)}}
 function win(){party=false;if(mode){if(!dayRun.over)daySolved();if(mode==="boss")sfx("rank",false);return dayCard(mode,true)}
   if(L.kind==="expert"){session.end("win");logE("win",{s:Math.round((Date.now()-cur.t0)/1000),expert:1});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);return stageWin()}
   session.end("win");logE("win",{s:Math.round((Date.now()-cur.t0)/1000)});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);
@@ -1105,7 +1113,7 @@ function showHome(){dayTick();dayButtons();const s=stageOf(level),p=posOf(level)
   $("home").classList.remove("gone");dayTick()}
 $("hGear").innerHTML=$("gear").innerHTML;$("hGear").onclick=tap(openSettings);$("hMap").onclick=tap(openMap);
 $("hPlay").onclick=()=>{sfx("play");buzz(12);$("home").classList.add("gone");if(mode)leaveDay();if(!built){built=true;build()}};
-$("homeBtn").onclick=()=>{if(!party)tap(showHome)()};$("hDaily").onclick=()=>{sfx("play");buzz(12);openDay("daily")};$("hBoss").onclick=()=>{sfx("play");buzz(12);openDay("boss")};
+$("homeBtn").onclick=()=>{if(!party)tap(showHome)()};$("hDaily").onclick=()=>{const b=$("hDaily");if(b.classList.contains("locked")){buzz(10);b.classList.remove("nudge");void b.offsetWidth;b.classList.add("nudge");return}sfx("play");buzz(12);openDay("daily")};$("hBoss").onclick=()=>{sfx("play");buzz(12);openDay("boss")};
 showHome();
 // the opening animation, once per launch
 (function(){const h=$("home"),img=h.querySelector(".wtop img"),SP=NATIVE&&Capacitor.Plugins&&Capacitor.Plugins.SplashScreen;let an=null,over=false;
