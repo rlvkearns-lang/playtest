@@ -686,13 +686,13 @@ function openSettings(){
     <label class="row">Sound<input type="checkbox" class="sw" id="sSound"${settings.sound?" checked":""}></label>
     <label class="row"><span>Vibration<small>${NATIVE||navigator.vibrate?"":"Your browser can't vibrate. iPhones only can once this is an app."}</small></span><input type="checkbox" class="sw" id="sVibe"${settings.vibe?" checked":""}></label>
     <div class="row" style="margin-bottom:0"><span>Board colour<small>Beat Expert levels to unlock more</small></span></div><div class="themes" id="sTheme">${THEMES.map((t,i)=>`<button class="th${i===settings.theme?" on":""}${themeUnlocked(i)?"":" locked"}" data-i="${i}" style="background:${t[1]}" aria-label="${t[0]}${themeUnlocked(i)?"":" (locked)"}" title="${themeUnlocked(i)?t[0]:"Beat "+stageName(i-1)}"><i style="background:${t[2]}"></i><i style="background:${t[3]}"></i><i style="background:${t[3]}"></i><i style="background:${t[2]}"></i>${themeUnlocked(i)?"":`<span class="lk">🔒</span>`}</button>`).join("")}</div>
-    <button class="main" id="sSend">Send my results</button>
+    ${NATIVE?"":`<button class="main" id="sSend">Send my results</button>`}
     <button class="main" id="sDone" style="background:#6e6789;box-shadow:0 3px 0 #4a4560">Done</button></div>`;
   document.body.appendChild(w);
   $("sSound").onchange=e=>{settings.sound=e.target.checked;saveSettings();if(settings.sound)sfx("link","C")};
   $("sVibe").onchange=e=>{settings.vibe=e.target.checked;saveSettings();buzz(30)};
   $("sTheme").onclick=e=>{const b=e.target.closest(".th");if(!b||b.classList.contains("locked"))return;settings.theme=+b.dataset.i;saveSettings();applyTheme();document.querySelectorAll(".th").forEach(x=>x.classList.toggle("on",x===b))};
-    $("sSend").onclick=e=>sendResults(e.target);
+    if($("sSend"))$("sSend").onclick=e=>sendResults(e.target); // playtest only: not in the app
   const close=()=>w.remove();$("sDone").onclick=close;w.onclick=e=>{if(e.target===w)close()}}
 $("gear").onclick=openSettings;
 function openMap(){const w=document.createElement("div");w.className="win map";w.id="winbox";const now=stageOf(level);
