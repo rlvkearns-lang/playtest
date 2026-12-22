@@ -19,10 +19,6 @@ h1{font-size:clamp(22px,7.5vw,30px);line-height:1.05;margin:0;font-weight:700}
 .lvl{font-weight:600;background:#fff;border-radius:999px;padding:6px 12px;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .typesHead{font-weight:600;font-size:15px;margin-bottom:-4px}
 .typesHead em{font-style:normal;background:#ff7a3d;color:#fff;border-radius:7px;padding:0 6px}
-.mixdemo{display:flex;flex-direction:column;gap:6px;align-items:center;margin:8px 0}
-.mixdemo div{display:flex;gap:6px;align-items:center}
-.mixdemo span{background:#fff;border-radius:10px;padding:5px 9px;font-weight:700;box-shadow:0 3px 0 rgba(0,0,0,.15)}
-.mixdemo b{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:50%;color:#fff;font-size:14px}
 .types{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .type{background:var(--card);border-radius:12px;padding:5px 8px;font-size:13px;line-height:1.2;box-shadow:0 3px 0 rgba(0,0,0,.08);display:flex;gap:6px;align-items:center}
 .type b{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:7px;background:#ff7a3d;color:#fff;font-size:15px;padding:0 4px}
@@ -122,8 +118,6 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 .win>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
 .win h2{font-size:30px;margin:0 0 6px}
 .win .big{font-size:26px;font-weight:700;margin:8px 0;color:#d9622b}
-.demo{display:inline-flex;gap:6px;align-items:center;margin:6px 0}
-.demo span{background:#fff;border-radius:10px;padding:6px 10px;font-weight:700;box-shadow:0 3px 0 rgba(0,0,0,.15);position:relative}
 @media(prefers-reduced-motion:reduce){.word.wrong,.word.hint,.chip{animation:none}}
 body{font-family:var(--font);color:var(--ink);margin:0}
 main{height:100vh;height:100dvh;padding:max(clamp(8px,2.2vh,20px),env(safe-area-inset-top)) clamp(10px,3.2vw,18px) max(6px,env(safe-area-inset-bottom));gap:clamp(4px,1vh,10px);max-width:540px;justify-content:center}
@@ -231,6 +225,15 @@ h1{transform:none;text-shadow:none}
 .di{position:relative}
 .di::after{content:"";position:absolute;left:50%;top:.02em;width:.25em;height:.25em;border-radius:50%;transform:translateX(-50%);background:#ffd42e;box-shadow:0 0 0 calc(var(--u)*1) #3b1d7a}
 .win{z-index:50}
+/* pop-ups for a new kind of link: one short line and a picture of it */
+.win.intro h2{margin:6px 0 20px;font-size:30px;line-height:1.2;transform:none;text-wrap:balance}
+.win.intro h2:before{display:none!important}
+.ex{display:flex;justify-content:center;align-items:center;margin:0 0 22px}
+.ex span{background:#fff;border-radius:14px;padding:15px 14px;font-weight:700;font-size:22px;color:#2d1f55;box-shadow:0 5px 0 #d8cdbb;position:relative;z-index:1}
+.ex i{width:34px;height:12px;background:var(--c);position:relative;z-index:2;font-style:normal}
+.ex b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:30px;height:30px;display:grid;place-items:center;border:4px solid var(--c);border-radius:50%;background:#fff;color:var(--c);font-size:16px}
+.ex.three span{font-size:18px;padding:13px 10px}.ex.three i{width:26px}
+.ex em{position:absolute;top:3px;left:0;right:0;font:700 9px system-ui;letter-spacing:3px}
 .top h1{display:none}
 #home{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;padding:max(14px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));background-color:#f8f1ea;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%23efe3d6' opacity='.55'/%3E%3C/svg%3E");background-size:64px 64px}
@@ -535,9 +538,8 @@ const W=i=>L.words[i];
 function levelData(lv){return LEVELS[(lv-1)%LEVELS.length]}
 function newThings(lv){// what this level introduces compared with all earlier levels
   if(lv>LEVELS.length)return[];const seen=new Set();let chains=false;
-  const firstMix=LEVELS[lv-1].types.length>1&&LEVELS.slice(0,lv-1).every(x=>x.types.length<2);
   for(let k=0;k<lv-1;k++){[...LEVELS[k].types].forEach(t=>seen.add(t));if(LEVELS[k].chains)chains=true}
-  const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});if(firstMix)out.push({mix:true});return lv===1?[]:out}
+  const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});return out}
 function build(){
   document.querySelector('[data-reward]')?.remove();
   cur={lv:level,t0:Date.now(),wrong:0,hints:0};
@@ -573,11 +575,13 @@ function warn(kind){const w=document.createElement("div");w.className="win warn 
   w.innerHTML=kind==="hard"?`<div><div class="icon">🔥</div><h2>Hard level</h2><p>Tougher than usual.</p><button class="main" id="ok">I'm ready</button></div>`
     :`<div><div class="icon">★</div><h2>Expert level</h2><p>Win: +3 hints and a new colour.</p><button class="main" id="ok">Let's go</button></div>`;
   document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
-function intro(things){const w=document.createElement("div");w.className="win";w.id="winbox";
-  const part=x=>x.mix?`<div class="big">Mixed boards</div><p>One board can use <b>more than one kind of link</b>. Any kind shown at the top counts.</p><div class="mixdemo">${[...L.types].map(t=>{const e=TYPES[t].ex.split(" ");return `<div><span>${e[0]}</span><b style="background:#ff7a3d">${TYPES[t].sym}</b><span>${e.slice(2).join(" ")}</span></div>`}).join("")}</div><p>…all on the same board.</p>`
-    :x.chain?`<div class="big">Chain words</div><p>A word with <b>two dots</b> needs <b>two links</b>.</p><div class="demo"><span>SUN</span>→<span>LIGHT</span>→<span>HOUSE</span></div><p>sunlight and lighthouse</p>`
-    :`<div class="big">${TYPES[x.t].sym} ${TYPES[x.t].name}</div><p>${TYPES[x.t].tip}.</p><div class="demo"><span>${TYPES[x.t].ex.split(" ")[0]}</span>${TYPES[x.t].sym}<span>${TYPES[x.t].ex.split(" ").slice(2).join(" ")}</span></div>`;
-  w.innerHTML=`<div><h2>New!</h2>${things.map(part).join("")}<button class="main" id="ok">Got it</button></div>`;
+function intro(things){const w=document.createElement("div");w.className="win intro";w.id="winbox";
+  // title, example words, link symbol, line colour
+  const CARD={C:["Make a word",["RAIN","BOW"],"+","#ff7a3d"],O:["Link opposites",["HOT","COLD"],"↔","#9b5de5"],S:["Link words that match",["BIG","LARGE"],"=","#2fa8e8"],
+    P:["Link famous pairs",["SALT","PEPPER"],"&amp;","#e0a100"],chain:["Two dots, two links",["SUN","LIGHT","HOUSE"],"+","#ff7a3d"]};
+  const part=x=>{const [title,ws,sym,col]=CARD[x.chain?"chain":x.t],three=ws.length>2;
+    return `<h2>${title}</h2><div class="ex${three?" three":""}" style="--c:${col}">${ws.map((t,k)=>`<span>${three&&k===1?"<em>●●</em>":""}${t}</span>`).join(`<i><b>${sym}</b></i>`)}</div>`};
+  w.innerHTML=`<div>${things.map(part).join("")}<button class="main" id="ok">Got it</button></div>`;
   document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
 // keep the whole board and the buttons under it on screen without scrolling
 function fit(){
