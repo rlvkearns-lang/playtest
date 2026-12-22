@@ -682,7 +682,7 @@ function stageWin(){const s=stageOf(level);if(!cleared.includes(s)){cleared.push
     <button class="main" id="next">${s+1<STAGES?"On to "+stageName(s+1):"Next level"}</button></div>`;
   document.body.appendChild(w);
   if($("tryTheme"))$("tryTheme").onclick=e=>{settings.theme=s+1;saveSettings();applyTheme();e.target.textContent="Using "+th[0]+" ✓"};
-  $("next").onclick=()=>{w.remove();afterWin(()=>{level++;store.set("level",level);build()})};$("next").focus()}
+  $("next").onclick=()=>{sfx("play");buzz(12);w.remove();afterWin(()=>{level++;store.set("level",level);build()})};$("next").focus()}
 function win(){if(L.kind==="expert"){session.end("win");logE("win",{s:Math.round((Date.now()-cur.t0)/1000),expert:1});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);return stageWin()}
   session.end("win");logE("win",{s:Math.round((Date.now()-cur.t0)/1000)});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);
   const earned=wins%HINT_EVERY===0;if(earned){hints++;store.set("hints",hints);$("hc").textContent=hints}
@@ -690,7 +690,7 @@ function win(){if(L.kind==="expert"){session.end("win");logE("win",{s:Math.round
 
   const w=document.createElement("div");w.className="win rise";w.id="winbox";
   w.innerHTML=`<div><h2>Linked!</h2><p>${links.map(l=>l.label).join(" · ")}</p><p>${hintLine}</p><button class="main" id="next">Next level</button></div>`;
-  document.body.appendChild(w);$("next").onclick=()=>{w.remove();afterWin(()=>{level++;store.set("level",level);build()})};$("next").focus()}
+  document.body.appendChild(w);$("next").onclick=()=>{sfx("play");buzz(12);w.remove();afterWin(()=>{level++;store.set("level",level);build()})};$("next").focus()}
 $("reset").onclick=()=>{session.end("reset");build()};
 function offerHint(){logE("ad_offer");session.offer($("msg"),"+1 hint",()=>{logE("ad_watched");hints++;store.set("hints",hints);$("hc").textContent=hints;$("msg").textContent="Hint added"})}
 
@@ -753,14 +753,15 @@ function openSettings(){
   $("sTheme").onclick=e=>{const b=e.target.closest(".th");if(!b||b.classList.contains("locked"))return;settings.theme=+b.dataset.i;saveSettings();applyTheme();document.querySelectorAll(".th").forEach(x=>x.classList.toggle("on",x===b))};
     if($("sSend"))$("sSend").onclick=e=>sendResults(e.target); // playtest only: not in the app
   const close=()=>w.remove();$("sDone").onclick=close;w.onclick=e=>{if(e.target===w)close()}}
-$("gear").onclick=openSettings;
+const tap=f=>()=>{sfx("menu");buzz(10);f()}; // menu buttons: a light pop
+$("gear").onclick=tap(openSettings);
 function openMap(){const w=document.createElement("div");w.className="win map";w.id="winbox";const now=stageOf(level);
   w.innerHTML=`<div><h2>Leagues</h2>${LEAGUES.map(([name,col],li)=>`<div class="lg" style="color:${col}">${name}</div><div class="tiers">${TIERS.map((t,ti)=>{const s=li*4+ti,c=cleared.includes(s);
     return `<div class="tier${c?" cleared":s===now?" now":""}">${t}<small>${c?"✓ cleared":s===now?`${posOf(level)}/10`:s<now?"skipped past":"🔒"}</small></div>`}).join("")}</div>`).join("")}
     <p style="font-size:14px;opacity:.75">Beat the Expert to clear a stage.</p>
     <button class="main" id="mDone">Close</button></div>`;
   document.body.appendChild(w);const close=()=>w.remove();$("mDone").onclick=close;w.onclick=e=>{if(e.target===w)close()}}
-$("mapBtn").onclick=openMap;
+$("mapBtn").onclick=tap(openMap);
 $("hc").textContent=hints;
 // home screen: shown when the game opens and from the back button
 let built=false;
@@ -769,9 +770,9 @@ function showHome(){const s=stageOf(level),p=posOf(level);$("hHints").textConten
   $("hBar").innerHTML=[...Array(10)].map((_,k)=>`<i class="${k<p?"d":k===p?"c":""}${k===9?" x":""}"></i>`).join("");
   $("hNext").textContent=p===9?"★ Expert level next":`${9-p} level${9-p===1?"":"s"} to the Expert`;
   $("home").style.backgroundColor=getComputedStyle(document.body).backgroundColor;$("home").classList.remove("gone")}
-$("hGear").innerHTML=$("gear").innerHTML;$("hGear").onclick=openSettings;$("hMap").onclick=()=>{sfx("menu");buzz(10);openMap()};
+$("hGear").innerHTML=$("gear").innerHTML;$("hGear").onclick=tap(openSettings);$("hMap").onclick=tap(openMap);
 $("hPlay").onclick=()=>{sfx("play");buzz(12);$("home").classList.add("gone");if(!built){built=true;build()}};
-$("homeBtn").onclick=showHome;
+$("homeBtn").onclick=tap(showHome);
 showHome();
 if(location.hash==="#play")$("hPlay").click(); // tests and direct links skip the home screen
 </script>
