@@ -460,7 +460,9 @@ const PAIRS=`salt pepper|bread butter|cup saucer|knife fork|lock key|needle thre
 // REL: word -> Map(partner -> {t,label})
 const REL=new Map();
 function addRel(a,b,t,label,fam){if(a===b)return;for(const [x,y] of [[a,b],[b,a]]){if(!REL.has(x))REL.set(x,new Map());if(!REL.get(x).has(y))REL.get(x).set(y,{t,label,fam})}}
-COMPOUNDS.forEach(([a,b])=>addRel(a,b,"C",a+b,"C"+a+b));
+// compounds written as two words
+const OPEN=new Set(`back down|ice cream|ice cube|ice skate|hot dog|cream cheese|sweet corn|high chair|high road|check mark|bow tie|fish tank|tank top|rubber band|lily pad|cold front|top hat|step stool|fire pit|look up|let up|push down|push up|pull up|put down|walk up|watch out|up front|close down|town hall|tea bag|tool bag|tool room|box room|water lily|key ring|key card|paper clip|paper girl|seat belt|guard dog|back road|home port|bean bag|note card|time card|laugh line|side note|sun hat|jelly bean|break time|big time`.split("|"));
+COMPOUNDS.forEach(([a,b])=>addRel(a,b,"C",OPEN.has(a+" "+b)?a+" "+b:a+b,"C"+a+b));
 SYN.forEach((g,gi)=>g.forEach((a,i)=>g.slice(i+1).forEach(b=>addRel(a,b,"S",a+" = "+b,"S"+gi))));
 OPP.forEach(([L,R],gi)=>L.forEach(a=>R.forEach(b=>addRel(a,b,"O",a+" ↔ "+b,"O"+gi))));
 PAIRS.forEach(([a,b],gi)=>addRel(a,b,"P",a+" & "+b,"P"+gi));
@@ -656,41 +658,46 @@ const DAY0=Date.UTC(2026,11,21)/864e5,DAILY_FROM=11; // daily 1 was Monday 21 De
 const today=()=>{const d=new Date(Date.now()+(window.__dayShift||0)*864e5);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5-DAY0};
 const dayNo=(m,d=today())=>m==="daily"?d:d%7>=5?Math.floor(d/7):-1; // the monster: Saturday and Sunday, one per week
 const dayBoard=(m,no)=>{const A=m==="daily"?DAILY:BOSSES;return Object.assign({},A[no%A.length],m==="boss"?{kind:"expert",monster:true}:{kind:"daily"})};
-const dayStore=m=>store.get("day_"+m,{last:null,streak:0,best:0,count:0});
-const dayDone=(m,no)=>dayStore(m).last===no;
+// done: {date number: [time, hints]}. Every date is kept, so changing the phone's clock can't replay one
+function dayStore(m){const s=store.get("day_"+m,{});if(!s.done){s.done={};if(s.last!=null)for(let i=0;i<Math.max(1,s.streak||1);i++)s.done[s.last-i]=[s.t||0,s.h||0]}return {done:s.done,best:s.best||0}}
+const dayDone=(m,no)=>!!dayStore(m).done[no],dayCount=m=>Object.keys(dayStore(m).done).length;
 // a streak lives through one missed day
-const streakNow=()=>{const s=dayStore("daily");return s.last!=null&&today()-s.last<=2&&today()>=s.last?s.streak:0};
+function streakAt(no){const {done}=dayStore("daily");let n=0;for(let d=no,gap=0;gap<2;d--)if(done[d]){n++;gap=0}else gap++;return n}
+const streakNow=()=>{const t=today();return streakAt([t,t-1,t-2].find(d=>dayDone("daily",d))??t)};
 const dayName=(m,no)=>m==="daily"?"Daily "+(no+1):"Monster "+(no+1);
 const clock=ms=>{const s=Math.max(1,Math.round(ms/1000)),p=x=>String(x).padStart(2,"0");return s>=3600?`${Math.floor(s/3600)}:${p(Math.floor(s/60)%60)}:${p(s%60)}`:`${Math.floor(s/60)}:${p(s%60)}`};
 const hintWord=n=>n?n+" hint"+(n>1?"s":""):""; // a solve without hints just shows the time
 // time only counts while the board is on screen
-const onBoard=()=>!!dayRun&&!!mode&&!document.hidden&&$("home").classList.contains("gone");
+const onBoard=()=>!!dayRun&&!!mode&&!document.hidden&&!$("winbox")&&$("home").classList.contains("gone");
 function dayTick(){if(!dayRun||dayRun.over)return;const n=Date.now();if(dayRun.at)dayRun.t+=Math.max(0,Math.min(n-dayRun.at,15000));dayRun.at=onBoard()?n:0;store.set("run_"+dayRun.m,{no:dayRun.no,t:dayRun.t,h:dayRun.h})}
-setInterval(dayTick,5000);["visibilitychange","pagehide"].forEach(e=>document.addEventListener(e,()=>{dayTick();if(!document.hidden&&!$("home").classList.contains("gone"))dayButtons()}));
-function openDay(m){const no=dayNo(m);if(no<0)return showHome();if(dayDone(m,no))return dayCard(m);
+setInterval(dayTick,5000);new MutationObserver(dayTick).observe(document.body,{childList:true}); // cards are added to the body: the clock stops and starts with them
+["visibilitychange","pagehide"].forEach(e=>document.addEventListener(e,()=>{dayTick();if(!document.hidden&&!$("home").classList.contains("gone"))dayButtons()}));
+let parked=null; // the unfinished level's time, wrong links and hints while a daily is played
+function openDay(m){const no=dayNo(m);if(no<0)return showHome();if(dayDone(m,no))return dayCard(m,no);
+  if(!mode&&cur)parked={lv:cur.lv,b:cur.b,ms:Date.now()-cur.t0,wrong:cur.wrong,hints:cur.hints};
   const r=store.get("run_"+m,null);mode=m;built=false;dayRun={m,no,t:0,h:0,...(r&&r.no===no?r:{}),at:0};$("home").classList.add("gone");build();dayTick()}
-function leaveDay(){dayTick();mode="";dayRun=null}
+function leaveDay(){dayTick();mode="";dayRun=null;cur=null}
 // saved the moment the last link lands, so closing the app during the confetti loses nothing
-function daySolved(){dayTick();dayRun.over=true;const {m,no,t,h}=dayRun,s=dayStore(m);if(s.last===no)return;
-  const gap=s.last==null?null:no-s.last;s.streak=gap===1||gap===2?s.streak+1:gap<0?s.streak:1;s.best=Math.max(s.best,s.streak);s.count++;s.last=no;s.t=t;s.h=h;store.set("day_"+m,s);store.set("run_"+m,null);
-  logE("day_win",{no,s:Math.round(t/1000),h});if(m==="boss")hints+=3;else{wins++;store.set("wins",wins);if(wins%HINT_EVERY===0){hints++;s.plus=true;store.set("day_"+m,s)}else if(s.plus){delete s.plus;store.set("day_"+m,s)}}store.set("hints",hints);showHints()}
-function shareText(m){const s=dayStore(m),st=m==="daily"&&s.streak>1?`\n${s.streak} days in a row`:"";
-  return `I ${m==="daily"?"solved Linktionary Daily":"beat Linktionary Monster"} ${s.last+1} in ${clock(s.t)}${s.h?" with "+hintWord(s.h):""}${st}`+(SHARE_URL?"\n"+SHARE_URL:"")}
+function daySolved(){dayTick();dayRun.over=true;const {m,no,t,h}=dayRun,s=dayStore(m);if(s.done[no])return;
+  s.done[no]=[t,h];store.set("day_"+m,s);if(m==="daily"){s.best=Math.max(s.best,streakAt(no));store.set("day_"+m,s)}store.set("run_"+m,null);
+  logE("day_win",{no,s:Math.round(t/1000),h});if(m==="boss")hints+=3;else{wins++;store.set("wins",wins);if(wins%HINT_EVERY===0){hints++;dayRun.plus=true}}store.set("hints",hints);showHints()}
+function shareText(m,no){const [t,h]=dayStore(m).done[no],n=streakAt(no),st=m==="daily"&&n>1?`\n${n} days in a row`:"";
+  return `I ${m==="daily"?"solved Linktionary Daily":"beat Linktionary Monster"} ${no+1} in ${clock(t)}${h?" with "+hintWord(h):""}${st}`+(SHARE_URL?"\n"+SHARE_URL:"")}
 const SHARE_URL=""; // the App Store link goes here once there is one
-async function shareDay(m,btn){const text=shareText(m),P=NATIVE&&Capacitor.Plugins&&Capacitor.Plugins.Share;logE("share");
+async function shareDay(m,no,btn){const text=shareText(m,no),P=NATIVE&&Capacitor.Plugins&&Capacitor.Plugins.Share;logE("share");
   if(P){try{await P.share({text})}catch(e){}return}
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied!"}catch(e){prompt("Copy this:",text)}}
-function dayCard(m,won){const s=dayStore(m),w=document.createElement("div");w.className="win day"+(m==="boss"?" boss":"")+(won?" rise":"");w.id="winbox";
-  const line=[hintWord(s.h),m==="daily"&&s.streak>1?`🔥 ${s.streak} days`:""].filter(Boolean).join(" · "),extra=m==="boss"?(won?"+3 hints":""):won&&s.plus?"+1 hint":"";
-  w.innerHTML=`<div>${m==="boss"?`<div class="icon">${MONSTER}</div>`:""}<h2>${m==="daily"?dayName(m,s.last):"Monster beaten!"}</h2><p class="big">${clock(s.t)}</p>${line?`<p>${line}</p>`:""}${extra?`<p>${extra}</p>`:""}
+function dayCard(m,no,won){const [t,h]=dayStore(m).done[no],n=m==="daily"?streakAt(no):0,w=document.createElement("div");w.className="win day"+(m==="boss"?" boss":"")+(won?" rise":"");w.id="winbox";
+  const line=[hintWord(h),n>1?`🔥 ${n} days`:""].filter(Boolean).join(" · "),extra=m==="boss"?(won?"+3 hints":""):won&&dayRun.plus?"+1 hint":"";
+  w.innerHTML=`<div>${m==="boss"?`<div class="icon">${MONSTER}</div>`:""}<h2>${m==="daily"?dayName(m,no):"Monster beaten!"}</h2><p class="big">${clock(t)}</p>${line?`<p>${line}</p>`:""}${extra?`<p>${extra}</p>`:""}
     <button class="main" id="dShare">Share</button><button class="main" id="dDone" style="background:#6e6789;color:#fff">Done</button></div>`;
-  document.body.appendChild(w);$("dShare").onclick=e=>{buzz(10);shareDay(m,e.currentTarget)};$("dDone").onclick=()=>{sfx("menu");w.remove();if(won){leaveDay();showHome()}}}
+  document.body.appendChild(w);$("dShare").onclick=e=>{buzz(10);shareDay(m,no,e.currentTarget)};$("dDone").onclick=()=>{sfx("menu");w.remove();if(won)leaveDay();if(won||$("home").classList.contains("gone"))showHome()}}
 // shown once, right after the level that opens the daily
 function dailyUnlocked(){const w=document.createElement("div");w.className="win day rise";w.id="winbox";
   w.innerHTML=`<div><h2>Daily unlocked!</h2><p>A new board every day.</p><button class="main" id="uPlay">Play today's</button><button class="main" id="uNext" style="background:#6e6789;color:#fff">Level ${level+1}</button></div>`;
   document.body.appendChild(w);buzz([20,30,40]);const go=f=>()=>{sfx("play");buzz(12);w.remove();f()};
-  $("uPlay").onclick=go(()=>{level++;store.set("level",level);openDay("daily")});$("uNext").onclick=go(()=>afterWin(levelUp))}
+  $("uPlay").onclick=go(()=>{level++;store.set("level",level);built=false;openDay("daily")});$("uNext").onclick=go(()=>afterWin(levelUp))}
 function dayButtons(){const open=level>=DAILY_FROM&&today()>=0,b=$("hDaily"),x=$("hBoss"),no=dayNo("boss"),st=streakNow();b.hidden=today()<0;x.hidden=!open||no<0;b.classList.toggle("locked",!open);b.setAttribute("aria-disabled",!open);
   if(!open){b.innerHTML=`<span>🔒 Daily</span><small>Unlocks after level ${DAILY_FROM-1}</small>`;return}
   b.innerHTML=`Daily${dayDone("daily",today())?" ✓":""}${st>1?`<span class="fire" aria-label="${st} day streak">🔥${st}</span>`:""}`;
@@ -708,7 +715,7 @@ function build(){
   let selected=mode?0:session.choose(level,LEVELS.length,i=>{const b=levelData(i);return b.d??b.chains*3+b.sol.length+b.n+b.alts});
   // Hard and Expert levels stay where they are (the playtest reordering only swaps ordinary levels)
   if(!mode&&(["hard","expert"].includes(levelData(level).kind)||["hard","expert"].includes(levelData(selected).kind)))selected=level;
-  L=mode?dayBoard(mode,dayRun.no):levelData(selected);cur.b=boardId(L);logE("start");if(NATIVE&&!mode&&!noAds&&level>=AD_FROM)ADS.start();
+  L=mode?dayBoard(mode,dayRun.no):levelData(selected);cur.b=boardId(L);solved=null;if(!mode){if(parked&&parked.lv===level&&parked.b===cur.b){cur.t0-=parked.ms;cur.wrong=parked.wrong;cur.hints=parked.hints}parked=null}logE("start");if(NATIVE&&!mode&&!noAds&&level>=AD_FROM)ADS.start();
   stageUI();
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
   const kept=store.get(slot("lines"),null);links=kept&&kept.b===cur.b?kept.l:[];drag=null;streak=0;
@@ -798,16 +805,16 @@ function removeLink(idx){links.splice(idx,1);sfx("unlink");$("msg").textContent=
 
 const g=$("grid");
 // two fingers zoom and move the board; one finger always draws
-let Z={k:1,x:0,y:0},undo=null,pinch=null,panRAF=0;const fingers=new Map();
+let tapOff=0,Z={k:1,x:0,y:0},undo=null,pinch=null,panRAF=0;const fingers=new Map();
 function setZoom(k,x,y){const w=g.offsetWidth;k=Math.min(3,Math.max(1,k));const m=w*(1-k)-(k>1?50:0);/* 50: room to slide the corner tile clear of the button */Z={k,x:Math.min(0,Math.max(m,x)),y:Math.min(0,Math.max(m,y))};
   g.style.transform=k===1?"":`translate(${Z.x}px,${Z.y}px) scale(${k})`;$("boardBox").classList.toggle("zoomed",k>1);$("unzoom").hidden=k===1}
 const unzoom=()=>{pinch=null;setZoom(1,0,0)};
 const span=()=>{const [a,b]=[...fingers.values()],q=g.parentNode.getBoundingClientRect(),ox=q.left+g.offsetLeft,oy=q.top+g.offsetTop;return{d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2-ox,y:(a.y+b.y)/2-oy}};
 const bx=$("boardBox");
-bx.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")return;if(!fingers.size)undo=links.slice();
+bx.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")return;if(!fingers.size){undo=links.slice();tapOff=0}
   if(fingers.size>=2||drag&&drag.cells.length>3){e.stopPropagation();return} // a stray touch never breaks a line being drawn
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(fingers.size===2){e.stopPropagation();drag=null;links=undo;render();showBig();$("msg").textContent="";pinch={...span(),z:Z}}},true);
+  if(fingers.size===2){e.stopPropagation();drag=null;if(!tapOff||performance.now()-tapOff<300)links=undo;render();showBig();$("msg").textContent="";pinch={...span(),z:Z}}},true);
 bx.addEventListener("pointermove",e=>{const f=fingers.get(e.pointerId);if(!f)return;f.x=e.clientX;f.y=e.clientY;if(!pinch||fingers.size<2)return;
   const s=span(),k=Math.min(3,Math.max(1,pinch.z.k*s.d/pinch.d)),q=k/pinch.z.k;setZoom(k,s.x-(pinch.x-pinch.z.x)*q,s.y-(pinch.y-pinch.z.y)*q)},true);
 ["pointerup","pointercancel"].forEach(t=>window.addEventListener(t,e=>{if(!fingers.delete(e.pointerId))return;if(pinch&&fingers.size<2){pinch=null;if(Z.k<1.12)unzoom()}}));
@@ -826,7 +833,7 @@ g.addEventListener("pointerdown",e=>{if(!L||$("winbox"))return;const rc=cellFrom
   if(wordAt.has(k)){const i=wordAt.get(k);
     if(deg(i)>=W(i).need){let last=-1;links.forEach((l,j)=>{if(l.a===i||l.b===i)last=j});removeLink(last)}// full word: take back its newest link
     drag={a:i,cells:[rc],color:freeColor(),id:e.pointerId};g.setPointerCapture(e.pointerId);sfx("start");render();return}
-  const o=occupied();if(o.has(k)){removeLink(o.get(k));render()}});
+  const o=occupied();if(o.has(k)){removeLink(o.get(k));tapOff=performance.now();render()}});
 g.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.id)return;edgePan(e);
   if(e.pointerType==="mouse"&&e.buttons===0)return cancel();// mouse button already up: never keep drawing
   const rc=cellFrom(e);if(!rc)return;
@@ -870,10 +877,16 @@ function confetti(){const box=document.createElement("div");box.className="confe
     i.style.setProperty("--t",(1.2+Math.random()*1.2).toFixed(2)+"s");i.style.setProperty("--dx",(Math.random()*120-60).toFixed(0)+"px");i.style.setProperty("--r",(Math.random()*720-360).toFixed(0)+"deg");
     i.style.animationDelay=(Math.random()*.3).toFixed(2)+"s";box.appendChild(i)}document.body.appendChild(box);setTimeout(()=>box.remove(),3000)}
 // the finish: lines flash one after another, tiles bounce in a wave, confetti, then the win card
-let party=false; // the board is solved and the confetti is on its way
-function celebrate(){unzoom();sfx("win");buzz([20,40,20,40,80]);
+let party=false; // the board is solved and the confetti is on its way: nothing can be pressed until the card is up (#3 #6)
+["pointerdown","click"].forEach(t=>addEventListener(t,e=>{if(party){e.stopImmediatePropagation();e.preventDefault()}},true));
+// everything a win earns is saved here, and the saved level moves on, so closing the app before Next loses nothing and repeats nothing
+let solved=null;function levelSolved(){if(solved)return;const expert=L.kind==="expert",s=Math.round((Date.now()-cur.t0)/1000);solved={plus:0};
+  session.end("win");logE("win",{s,...(expert?{expert:1}:{})});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);
+  if(expert){const g=stageOf(level);if(!cleared.includes(g)){cleared.push(g);store.set("cleared",cleared)}solved.plus=3}else if(wins%HINT_EVERY===0)solved.plus=1;
+  hints+=solved.plus;store.set("hints",hints);store.set("lines",null);store.set("level",level+1)}
+function celebrate(){setTimeout(win,L.kind==="expert"?1700:1150);unzoom();sfx("win");buzz([20,40,20,40,80]);
   links.forEach((l,k)=>setTimeout(()=>{const pl=svg.querySelectorAll("polyline")[k];if(pl){pl.classList.remove("flash");pl.getBoundingClientRect();pl.classList.add("flash")}pulseAlong(l.cells)},k*110));
-  L.words.forEach((w,i)=>bump(i,150+(w.r+w.c)*45));setTimeout(confetti,250);if(L.kind==="expert"){setTimeout(confetti,700);setTimeout(confetti,1150)}setTimeout(win,L.kind==="expert"?1700:1150)}
+  L.words.forEach((w,i)=>bump(i,150+(w.r+w.c)*45));setTimeout(confetti,250);if(L.kind==="expert"){setTimeout(confetti,700);setTimeout(confetti,1150)}}
 function reject(a,b,text){session.action();session.log("invalid");[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");d.addEventListener("animationend",()=>d.classList.remove("wrong"),{once:true})});
   sfx("wrong");buzz([40,50,40]);streak=0;if(cur)cur.wrong++;logE("wrong");$("msg").textContent=text;drag=null;render()}
 function pathOk(cells,b){const t=W(b),e=cells[cells.length-1];if(e[0]!==t.r||e[1]!==t.c)return false;
@@ -886,7 +899,7 @@ function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(
     return reject(a,b,other?`${A} and ${B} are "${TYPES[other.t].name}", which doesn't count on this board`:`${A} and ${B} don't link`)}
   session.action();links.push({a,b,cells:drag.cells.slice(),color:clearColor(drag.cells,drag.color),label:r.label,t:r.t});drag=null;
   sfx("link",r.t);$("msg").textContent="";render();linkJuice(links[links.length-1]);
-  if(L.words.every((w,i)=>deg(i)===w.need)){if(mode)daySolved();if(!$("winbox")){party=true;setTimeout(celebrate,350)}}
+  if(L.words.every((w,i)=>deg(i)===w.need)){if(mode)daySolved();else levelSolved();party=true;setTimeout(celebrate,350)}
 }
 // finger lifted anywhere (or the browser took the touch away): drop the unfinished path
 // release on a word makes the link; release anywhere else (or losing the touch) drops the unfinished path
@@ -922,8 +935,7 @@ let bn=0;const badge=(li,t)=>{const [a,b,c]=BADGE[li],{d,ty,fs}=SHAPE[li],id="bg
   const back=(BEHIND[li]||[]).map(([q,f,e,turn])=>{const l=(y,col,w)=>`<path d="${q}" transform="translate(0 ${y}) ${turn}" fill="${col}" stroke="${col}" stroke-width="${w}"/>`;return [14,10,6,3,0].map(y=>l(y,"#2a1460",18)).join("")+[8,6,4,2].map(y=>l(y,e,5)).join("")+l(0,f,5)}).join("");
   return `<svg viewBox="0 0 160 166" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".75" stop-color="${b}"/></linearGradient></defs>${back}${[16,14,12,10,8,6,4,2,0].map(y=>at(y,"#2a1460",24)).join("")}${[12,10.5,9,7.5,6,4.5,3,1.5].map(y=>at(y,c,10)).join("")}<path d="${d}" fill="url(#${id})" stroke="url(#${id})" stroke-width="10"/>${gem}${t?`<text x="80" y="${ty}" dy=".36em" text-anchor="middle" font-size="${fs}" font-weight="700" letter-spacing="${t==="IV"?9:4}" dx="${t==="IV"?4:2}" fill="#fff" stroke="${li===4?"#2f48b8":c}" stroke-width="9" paint-order="stroke">${t}</text>`:""}</svg>`};
 const badgeHTML=(s,cls)=>`<div class="bdg ${cls}">${badge(Math.floor(s/4),TIERS[s%4])}</div>`;
-function stageWin(){const s=stageOf(level);if(!cleared.includes(s)){cleared.push(s);store.set("cleared",cleared)}
-  hints+=3;store.set("hints",hints);showHints();const ti=themeAt(s),th=THEMES[ti],last=s+1>=STAGES,to=last?s:s+1,big=last||to%4===0;
+function stageWin(){const s=stageOf(level);const ti=themeAt(s),th=THEMES[ti],last=s+1>=STAGES,to=last?s:s+1,big=last||to%4===0;
   const w=document.createElement("div");w.className="rank "+(big?"big":"small");w.id="winbox";w.style.setProperty("--lg",BADGE[Math.floor(to/4)][1]);
   w.innerHTML=`<div class="rays"></div><div class="stagebox">${last?"":badgeHTML(s,"old")}${badgeHTML(to,"new")}<div class="bits">${Array.from({length:big?26:12},(_,k)=>{const n=big?26:12,a=k/n*6.283+(k%3)*.12,r=(big?150:105)+(k*37%60);return `<i style="--x:${Math.round(Math.cos(a)*r)}px;--y:${Math.round(Math.sin(a)*r)}px;--r:${k*67%360}deg;background:${["#ffd42e","#ff6a3d","#fff","var(--lg)"][k%4]}"></i>`}).join("")}</div></div>
     <h2>${last?"You beat them all!":stageName(to)}</h2>
@@ -943,10 +955,9 @@ function stageWin(){const s=stageOf(level);if(!cleared.includes(s)){cleared.push
   w.onclick=e=>{if(w.classList.contains("ready")||w.classList.contains("still")||e.target.closest("button"))return;timers.forEach(clearTimeout);w.classList.add("still");sfx("rank",big)};
   if($("tryTheme"))$("tryTheme").onclick=e=>{settings.theme=ti;saveSettings();applyTheme();e.currentTarget.querySelector("span").textContent=th[0]+" ✓";sfx("menu");buzz(10)};
   $("next").onclick=()=>{timers.forEach(clearTimeout);sfx("play");buzz(12);w.remove();if(level===DAILY_FROM-1&&today()>=0)dailyUnlocked();else afterWin(levelUp)}}
-function win(){party=false;if(mode){if(!dayRun.over)daySolved();if(mode==="boss")sfx("rank",false);return dayCard(mode,true)}
-  if(L.kind==="expert"){session.end("win");logE("win",{s:Math.round((Date.now()-cur.t0)/1000),expert:1});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);return stageWin()}
-  session.end("win");logE("win",{s:Math.round((Date.now()-cur.t0)/1000)});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);
-  const earned=wins%HINT_EVERY===0;if(earned){hints++;store.set("hints",hints);showHints()}
+function win(){party=false;if(mode){if(!dayRun.over)daySolved();if(mode==="boss")sfx("rank",false);return dayCard(mode,dayRun.no,true)}
+  levelSolved();showHints();if(L.kind==="expert")return stageWin();
+  const earned=solved.plus>0;
   const left=HINT_EVERY-wins%HINT_EVERY,hintLine=earned?"+1 hint":`Next hint in ${left} level${left>1?"s":""}`;
 
   const w=document.createElement("div");w.className="win rise";w.id="winbox";
@@ -1040,7 +1051,7 @@ $("hint").onclick=()=>{
       $("msg").textContent=`You earn a hint every ${HINT_EVERY} levels you finish.`;
       offerHint();return}
     store.set(slot("hinted"),{b:id,k:told.concat(what)});
-    session.hint();if(cur)cur.hints++;if(dayRun)dayRun.h++;logE("hint");if(!freeHints())hints--;store.set("hints",hints);showHints()}
+    session.hint();if(cur)cur.hints++;if(dayRun){dayRun.h++;dayTick()}logE("hint");if(!freeHints())hints--;store.set("hints",hints);showHints()}
   sfx("hint");unzoom();
   if(bad>=0){const l=links[bad];links.splice(bad,1);render();snapAway(l);$("msg").textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;return}
   svg.querySelectorAll(".ghost").forEach(x=>x.remove());const gl=line(sp.path,"#fff","ghost");setTimeout(()=>gl.remove(),3000);
@@ -1055,7 +1066,7 @@ function resultsText(){
   const days=new Set(events.filter(x=>x.e==="open").map(x=>new Date(x.t).toDateString())).size;
   return [`Linktionary results`,`On level ${level} (${stageName(stageOf(level))}). Won ${won}, skipped ${skipped}. Hints left ${hints}. Stages cleared: ${cleared.length}.`,
     `Opened the game ${n("open")} time${n("open")===1?"":"s"} over ${days} day${days===1?"":"s"}. Played ${t(played)} in all, ${t(avg)} per level won.`,
-    `Daily boards done ${dayStore("daily").count}, best streak ${dayStore("daily").best}, weekend monsters beaten ${dayStore("boss").count}.`,
+    `Daily boards done ${dayCount("daily")}, best streak ${dayStore("daily").best}, weekend monsters beaten ${dayCount("boss")}.`,
     `Wrong links ${n("wrong")}, hints used ${n("hint")}, skips ${n("skip")}, bonus offers seen ${n("ad_offer")}, taken ${n("ad_watched")}.`,``,
     ...ls.map(l=>{const x=stats[l];return `L${l}${x.b?" ["+x.b+"]":""} ${x.r==="won"?"won":"SKIPPED"} ${t(x.s)}, ${x.w} wrong, ${x.h} hint${x.h===1?"":"s"}`})].join("\n")}
 async function sendResults(btn){const text=resultsText();
