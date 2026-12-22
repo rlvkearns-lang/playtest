@@ -227,7 +227,13 @@ h1{transform:none;text-shadow:none}
 @keyframes hop{0%,50%,100%{transform:none}25%{transform:translateY(-.05em) rotate(-1.5deg)}}
 .di{position:relative}
 .di::after{content:"";position:absolute;left:50%;top:.02em;width:.25em;height:.25em;border-radius:50%;transform:translateX(-50%);background:#ffd42e;box-shadow:0 0 0 calc(var(--u)*1) #3b1d7a}
-.win{z-index:50}
+.win{z-index:50;grid-template-rows:minmax(0,1fr);padding:max(14px,env(safe-area-inset-top)) 14px max(22px,env(safe-area-inset-bottom))}
+.win>div{max-height:100%;box-sizing:border-box}
+.themes{grid-template-columns:repeat(6,1fr);gap:7px}.th{min-height:0;padding:4px;border-radius:10px}.th .lk{font-size:14px}
+#sDone{color:#fff}
+/* every button on the board screen and the home pill share one look: cream with an orange edge */
+.btns button.round,#hint.round,.htop .hpill{background:#fff9ed;box-shadow:0 4px #e4a87f}
+.lvl{min-height:39px;box-sizing:border-box;display:grid;place-items:center;padding:0 13px}
 /* pop-ups for a new kind of link: one short line and a picture of it */
 .win.intro h2{margin:6px 0 20px;font-size:30px;line-height:1.2;transform:none;text-wrap:balance}
 .win.intro h2:before{display:none!important}
@@ -554,7 +560,7 @@ function build(){
   L=levelData(selected);cur.b=boardId(L);logE("start");
   stageUI();
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
-  links=[];drag=null;streak=0;
+  const kept=store.get("lines",null);links=kept&&kept.b===cur.b?kept.l:[];drag=null;streak=0;
   $("typesHead").innerHTML=L.types.length>1?`<em>${L.types.length} kinds</em> of link:`:"Link type:";
   $("types").innerHTML=[...L.types].map(t=>`<div class="type"><b>${TYPES[t].sym}</b><div>${TYPES[t].name}<span>${TYPES[t].ex}</span></div></div>`).join("")+
     (L.chains?`<div class="type"><b>●●</b><div>Needs 2 links<span>SUN→LIGHT→HOUSE</span></div></div>`:"");
@@ -605,6 +611,7 @@ function pt([r,c]){const g=$("grid").getBoundingClientRect(),b=el(r,c).getBoundi
 function line(cells,color,cls){const p=document.createElementNS("http://www.w3.org/2000/svg","polyline");p.setAttribute("points",cells.map(c=>pt(c).join(",")).join(" "));
   p.setAttribute("stroke",color);p.setAttribute("stroke-width",cls?".12":".32");if(cls)p.setAttribute("class",cls);svg.appendChild(p);return p}
 function render(){
+  if(!drag)store.set("lines",links.length&&!L.words.every((w,i)=>deg(i)===w.need)?{b:boardId(L),l:links}:null);
   svg.innerHTML="";links.forEach(l=>line(l.cells,l.color));
   links.forEach(l=>{const m=l.cells[Math.floor(l.cells.length/2)],[x,y]=pt(m);const NS="http://www.w3.org/2000/svg";
     const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",".2");c.setAttribute("fill","#fff");c.setAttribute("stroke",l.color);c.setAttribute("stroke-width",".06");svg.appendChild(c);
@@ -712,7 +719,7 @@ function win(){if(L.kind==="expert"){session.end("win");logE("win",{s:Math.round
   const w=document.createElement("div");w.className="win rise";w.id="winbox";
   w.innerHTML=`<div><h2>Linked!</h2><p>${links.map(l=>l.label).join(" · ")}</p><p>${hintLine}</p><button class="main" id="next">Next level</button></div>`;
   document.body.appendChild(w);$("next").onclick=()=>{sfx("play");buzz(12);w.remove();afterWin(()=>{level++;store.set("level",level);build()})};$("next").focus()}
-$("reset").onclick=()=>{session.end("reset");build()};
+$("reset").onclick=()=>{session.end("reset");store.set("lines",null);build()};
 function offerHint(){logE("ad_offer");session.offer($("msg"),"+1 hint",()=>{logE("ad_watched");hints++;store.set("hints",hints);$("hc").textContent=hints;$("msg").textContent="Hint added"})}
 
 // ads between levels: one after every AD_EVERY wins, never in the first AD_FROM levels or before an Expert
