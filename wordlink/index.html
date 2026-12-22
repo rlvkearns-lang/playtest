@@ -742,16 +742,20 @@ $("skip").onclick=()=>{
   hints--;store.set("hints",hints);$("hc").textContent=hints;logE("skip");
   session.end("skip");record("skipped");level++;store.set("level",level);build()};
 $("hint").onclick=()=>{
-  if(hints<=0){if($("msg").querySelector("button"))return;
-    $("msg").textContent=`You earn a hint every ${HINT_EVERY} levels you finish.`;
-    offerHint();return}
-  const k2=(x,y)=>[x,y].sort().join("|"),solKey=new Set(L.sol.map(([x,y])=>k2(x,y)));
-  const bad=links.findIndex(l=>!solKey.has(k2(W(l.a).w,W(l.b).w)));
-  session.hint();sfx("hint");if(cur)cur.hints++;logE("hint");hints--;store.set("hints",hints);$("hc").textContent=hints;
+  const k2=(x,y)=>[x,y].sort().join("|"),pair=l=>k2(W(l.a).w,W(l.b).w),solKey=new Set(L.sol.map(([x,y])=>k2(x,y)));
+  const bad=links.findIndex(l=>!solKey.has(pair(l))),done=new Set(links.map(pair));
+  const sp=bad>=0?null:L.paths.find(p=>!done.has(k2(...p.pair)));if(bad<0&&!sp)return;
+  // a hint already paid for on this board is free to see again, even with none left
+  const id=boardId(L),had=store.get("hinted",null),told=had&&had.b===id?had.k:[],what=bad>=0?pair(links[bad]):k2(...sp.pair);
+  if(!told.includes(what)){
+    if(hints<=0){if($("msg").querySelector("button"))return;
+      $("msg").textContent=`You earn a hint every ${HINT_EVERY} levels you finish.`;
+      offerHint();return}
+    store.set("hinted",{b:id,k:told.concat(what)});
+    session.hint();if(cur)cur.hints++;logE("hint");hints--;store.set("hints",hints);$("hc").textContent=hints}
+  sfx("hint");
   if(bad>=0){const l=links[bad];links.splice(bad,1);render();snapAway(l);$("msg").textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;return}
-  const done=new Set(links.map(l=>k2(W(l.a).w,W(l.b).w)));
-  const sp=L.paths.find(p=>!done.has(k2(...p.pair)));if(!sp)return;
-  const gl=line(sp.path,"#fff","ghost");setTimeout(()=>gl.remove(),3000);
+  svg.querySelectorAll(".ghost").forEach(x=>x.remove());const gl=line(sp.path,"#fff","ghost");setTimeout(()=>gl.remove(),3000);
   sp.pair.forEach(w=>{const x=L.words.find(o=>o.w===w),d=el(x.r,x.c);d.classList.remove("hint");void d.offsetWidth;d.classList.add("hint")});
   $("msg").textContent=`Try ${sp.pair[0].toUpperCase()} and ${sp.pair[1].toUpperCase()}`};
 // results as plain text, shared through the phone's share menu (or copied) so testers can send them to you
