@@ -624,6 +624,10 @@ const themeStage=i=>i<=20?i-1:23+(i-21)*4,themeAt=s=>THEMES.findIndex((_,i)=>i&&
 function applyTheme(){const t=THEMES[settings.theme]||THEMES[0],r=document.documentElement.style;
   r.setProperty("--board",t[1]);r.setProperty("--cell",t[2]);r.setProperty("--cell2",t[3]);document.body.style.background=t[4];r.setProperty("--page",t[4]);document.body.style.color=settings.theme?"var(--ink)":""}
 if(!(settings.theme>=0&&themeUnlocked(settings.theme)))settings.theme=0;applyTheme();
+function TESTING(){return !ADCFG.live&&(NATIVE||!!window.LINK_TEST||location.hash==="#test")} // LINK_TEST: set only in the private copy
+// unlimited hints and skips while testing, unless switched off in Settings (needed to test the hint ad)
+function freeHints(){return TESTING()&&settings.free!==false}
+function showHints(){$("hc").textContent=$("hHints").textContent=freeHints()?"∞":hints}
 // hints: one for every HINT_EVERY levels won
 const HINT_EVERY=5;let wins=store.get("wins",0);
 const deg=i=>links.filter(l=>l.a===i||l.b===i).length;
@@ -846,7 +850,7 @@ let bn=0;const badge=(li,t)=>{const [a,b,c]=BADGE[li],{d,ty,fs}=SHAPE[li],id="bg
   return `<svg viewBox="0 0 160 166" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".75" stop-color="${b}"/></linearGradient></defs>${back}${[16,14,12,10,8,6,4,2,0].map(y=>at(y,"#2a1460",24)).join("")}${[12,10.5,9,7.5,6,4.5,3,1.5].map(y=>at(y,c,10)).join("")}<path d="${d}" fill="url(#${id})" stroke="url(#${id})" stroke-width="10"/>${gem}${t?`<text x="80" y="${ty}" dy=".36em" text-anchor="middle" font-size="${fs}" font-weight="700" letter-spacing="${t==="IV"?9:4}" dx="${t==="IV"?4:2}" fill="#fff" stroke="${li===4?"#2f48b8":c}" stroke-width="9" paint-order="stroke">${t}</text>`:""}</svg>`};
 const badgeHTML=(s,cls)=>`<div class="bdg ${cls}">${badge(Math.floor(s/4),TIERS[s%4])}</div>`;
 function stageWin(){const s=stageOf(level);if(!cleared.includes(s)){cleared.push(s);store.set("cleared",cleared)}
-  hints+=3;store.set("hints",hints);$("hc").textContent=hints;const ti=themeAt(s),th=THEMES[ti],last=s+1>=STAGES,to=last?s:s+1,big=last||to%4===0;
+  hints+=3;store.set("hints",hints);showHints();const ti=themeAt(s),th=THEMES[ti],last=s+1>=STAGES,to=last?s:s+1,big=last||to%4===0;
   const w=document.createElement("div");w.className="rank "+(big?"big":"small");w.id="winbox";w.style.setProperty("--lg",BADGE[Math.floor(to/4)][1]);
   w.innerHTML=`<div class="rays"></div><div class="stagebox">${last?"":badgeHTML(s,"old")}${badgeHTML(to,"new")}<div class="bits">${Array.from({length:big?26:12},(_,k)=>{const n=big?26:12,a=k/n*6.283+(k%3)*.12,r=(big?150:105)+(k*37%60);return `<i style="--x:${Math.round(Math.cos(a)*r)}px;--y:${Math.round(Math.sin(a)*r)}px;--r:${k*67%360}deg;background:${["#ffd42e","#ff6a3d","#fff","var(--lg)"][k%4]}"></i>`}).join("")}</div></div>
     <h2>${last?"You beat them all!":stageName(to)}</h2>
@@ -868,14 +872,14 @@ function stageWin(){const s=stageOf(level);if(!cleared.includes(s)){cleared.push
   $("next").onclick=()=>{timers.forEach(clearTimeout);sfx("play");buzz(12);w.remove();afterWin(levelUp)}}
 function win(){if(L.kind==="expert"){session.end("win");logE("win",{s:Math.round((Date.now()-cur.t0)/1000),expert:1});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);return stageWin()}
   session.end("win");logE("win",{s:Math.round((Date.now()-cur.t0)/1000)});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);
-  const earned=wins%HINT_EVERY===0;if(earned){hints++;store.set("hints",hints);$("hc").textContent=hints}
+  const earned=wins%HINT_EVERY===0;if(earned){hints++;store.set("hints",hints);showHints()}
   const left=HINT_EVERY-wins%HINT_EVERY,hintLine=earned?"+1 hint":`Next hint in ${left} level${left>1?"s":""}`;
 
   const w=document.createElement("div");w.className="win rise";w.id="winbox";
   w.innerHTML=`<div><h2>Linked!</h2><p>${links.map(l=>l.label).join(" · ")}</p><p>${hintLine}</p><button class="main" id="next">Next level</button></div>`;
   document.body.appendChild(w);$("next").onclick=()=>{sfx("play");buzz(12);w.remove();afterWin(levelUp)};$("next").focus()}
 $("reset").onclick=()=>{session.end("reset");store.set("lines",null);build()};
-function gotHint(){logE("ad_watched");hints++;store.set("hints",hints);$("hc").textContent=hints;$("msg").textContent="Hint added"}
+function gotHint(){logE("ad_watched");hints++;store.set("hints",hints);showHints();$("msg").textContent="Hint added"}
 function offerHint(){logE("ad_offer");if(NATIVE)return nativeOffer();session.offer($("msg"),"+1 hint",gotHint)}
 
 // ads between levels: one after every AD_EVERY wins, never in the first AD_FROM levels or before an Expert
@@ -945,10 +949,10 @@ function wireAppSettings(w){const redo=()=>{w.remove();openSettings()};
 let skipArmed=null;const disarmSkip=()=>{clearTimeout(skipArmed);skipArmed=null;$("skip").classList.remove("armed")};
 $("skip").onclick=()=>{
   if(L.kind==="expert"){$("msg").textContent=L.monster?"Can't skip Monsters.":"Can't skip Experts.";return}
-  if(hints<1){if($("msg").querySelector("button"))return;$("msg").textContent=`Skipping costs a hint. You earn one every ${HINT_EVERY} levels you finish.`;offerHint();return}
+  if(hints<1&&!freeHints()){if($("msg").querySelector("button"))return;$("msg").textContent=`Skipping costs a hint. You earn one every ${HINT_EVERY} levels you finish.`;offerHint();return}
   if(!skipArmed){$("msg").textContent="Tap again to skip (1 hint)";$("skip").classList.add("armed");skipArmed=setTimeout(()=>{skipArmed=null;$("skip").classList.remove("armed");$("msg").textContent=""},3000);return}
   disarmSkip();
-  hints--;store.set("hints",hints);$("hc").textContent=hints;logE("skip");
+  if(!freeHints())hints--;store.set("hints",hints);showHints();logE("skip");
   session.end("skip");record("skipped");level++;store.set("level",level);build()};
 $("hint").onclick=()=>{
   const k2=(x,y)=>[x,y].sort().join("|"),pair=l=>k2(W(l.a).w,W(l.b).w),solKey=new Set(L.sol.map(([x,y])=>k2(x,y)));
@@ -957,11 +961,11 @@ $("hint").onclick=()=>{
   // a hint already paid for on this board is free to see again, even with none left
   const id=boardId(L),had=store.get("hinted",null),told=had&&had.b===id?had.k:[],what=bad>=0?pair(links[bad]):k2(...sp.pair);
   if(!told.includes(what)){
-    if(hints<=0){if($("msg").querySelector("button"))return;
+    if(hints<=0&&!freeHints()){if($("msg").querySelector("button"))return;
       $("msg").textContent=`You earn a hint every ${HINT_EVERY} levels you finish.`;
       offerHint();return}
     store.set("hinted",{b:id,k:told.concat(what)});
-    session.hint();if(cur)cur.hints++;logE("hint");hints--;store.set("hints",hints);$("hc").textContent=hints}
+    session.hint();if(cur)cur.hints++;logE("hint");if(!freeHints())hints--;store.set("hints",hints);showHints()}
   sfx("hint");unzoom();
   if(bad>=0){const l=links[bad];links.splice(bad,1);render();snapAway(l);$("msg").textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;return}
   svg.querySelectorAll(".ghost").forEach(x=>x.remove());const gl=line(sp.path,"#fff","ghost");setTimeout(()=>gl.remove(),3000);
@@ -982,8 +986,7 @@ async function sendResults(btn){const text=resultsText();
   if(navigator.share){try{await navigator.share({title:"Linktionary results",text});return}catch(e){if(e&&e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied! Paste it in a message"}catch(e){prompt("Copy this and send it:",text)}}
 // jump to any level while testing: in the app until ADCFG.live is true, in a browser only with #test on the address
-const TESTING=()=>!ADCFG.live&&(NATIVE||!!window.LINK_TEST||location.hash==="#test"); // LINK_TEST: set only in the private copy
-const testRow=()=>TESTING()?`<form class="row" id="sJump"><span>Go to level<small>Only while testing</small></span><span class="jump"><input id="sLevel" type="number" inputmode="numeric" min="1" max="${LEVELS.length}" value="${level}" aria-label="Level"><button>Go</button></span></form>`:"";
+const testRow=()=>TESTING()?`<form class="row" id="sJump"><span>Go to level<small>Only while testing</small></span><span class="jump"><input id="sLevel" type="number" inputmode="numeric" min="1" max="${LEVELS.length}" value="${level}" aria-label="Level"><button>Go</button></span></form><label class="row">Unlimited hints<input type="checkbox" class="sw" id="sFree"${freeHints()?" checked":""}></label>`:"";
 function jumpTo(n){level=Math.min(LEVELS.length,Math.max(1,Math.round(n)||level));store.set("level",level);["warn","intro"].forEach(k=>store.set(k+level,false));
   $("winbox")?.remove();$("home").classList.add("gone");built=true;build()}
 function openSettings(){
@@ -1001,6 +1004,7 @@ function openSettings(){
   $("sVibe").onchange=e=>{settings.vibe=e.target.checked;saveSettings();buzz(30)};
   $("sBig").onchange=e=>{settings.big=e.target.checked;saveSettings()};
   $("sTheme").onclick=e=>{const b=e.target.closest(".th");if(!b||b.classList.contains("locked"))return;settings.theme=+b.dataset.i;saveSettings();applyTheme();document.querySelectorAll(".th").forEach(x=>x.classList.toggle("on",x===b))};
+    if($("sFree"))$("sFree").onchange=e=>{settings.free=e.target.checked;saveSettings();showHints()};
     if($("sJump"))$("sJump").onsubmit=e=>{e.preventDefault();jumpTo(+$("sLevel").value)};
     if(NATIVE)wireAppSettings(w);
     if($("sSend"))$("sSend").onclick=e=>sendResults(e.target); // playtest only: not in the app
@@ -1022,10 +1026,10 @@ function openMap(){const w=document.createElement("div");w.className="win map";w
   mark();P.addEventListener("scroll",mark,{passive:true});dots.forEach((d,i)=>d.onclick=()=>P.scrollTo({left:i*P.clientWidth,behavior:"smooth"}));
   const close=()=>w.remove();$("mDone").onclick=close;w.onclick=e=>{if(e.target===w)close()}}
 $("mapBtn").onclick=tap(openMap);
-$("hc").textContent=hints;
+showHints();
 // home screen: shown when the game opens and from the back button
 let built=false;
-function showHome(){const s=stageOf(level),p=posOf(level);$("hHints").textContent=hints;$("hPlay").textContent=allDone()?"More levels soon":"Level "+level;$("hPlay").disabled=allDone();
+function showHome(){const s=stageOf(level),p=posOf(level);showHints();$("hPlay").textContent=allDone()?"More levels soon":"Level "+level;$("hPlay").disabled=allDone();
   const lg=$("hLeague");lg.textContent=stageName(s);lg.style.background=LEAGUES[Math.floor(s/4)][1];
   $("hBar").innerHTML=[...Array(10)].map((_,k)=>`<i class="${k<p?"d":k===p?"c":""}${k===9?" x":""}"></i>`).join("");
   const boss=stageOf(level)%4===3?"Monster":"Expert";$("hNext").textContent=allDone()?"You beat them all!":p===9?(boss==="Monster"?"Monster level next":"★ Expert level next"):`${9-p} level${9-p===1?"":"s"} to the ${boss}`;
