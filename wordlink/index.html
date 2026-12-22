@@ -228,6 +228,8 @@ h1{transform:none;text-shadow:none}
 /* pop-ups for a new kind of link: one short line and a picture of it */
 .win.intro h2{margin:6px 0 20px;font-size:30px;line-height:1.2;transform:none;text-wrap:balance}
 .win.intro h2:before{display:none!important}
+.win.intro .main{transition:background .3s,color .3s,box-shadow .3s}
+.win.intro .main:disabled{background:#e9e0d2;color:#b3a896;box-shadow:0 4px 0 #d8cdbb;opacity:1;cursor:default}
 .ex{display:flex;justify-content:center;align-items:center;margin:0 0 22px}
 .ex span{background:#fff;border-radius:14px;padding:15px 14px;font-weight:700;font-size:22px;color:#2d1f55;box-shadow:0 5px 0 #d8cdbb;position:relative;z-index:1}
 .ex i{width:34px;height:12px;background:var(--c);position:relative;z-index:2;font-style:normal}
@@ -581,8 +583,8 @@ function intro(things){const w=document.createElement("div");w.className="win in
     P:["Link famous pairs",["SALT","PEPPER"],"&amp;","#e0a100"],chain:["Two dots, two links",["SUN","LIGHT","HOUSE"],"+","#ff7a3d"]};
   const part=x=>{const [title,ws,sym,col]=CARD[x.chain?"chain":x.t],three=ws.length>2;
     return `<h2>${title}</h2><div class="ex${three?" three":""}" style="--c:${col}">${ws.map((t,k)=>`<span>${three&&k===1?"<em>●●</em>":""}${t}</span>`).join(`<i><b>${sym}</b></i>`)}</div>`};
-  w.innerHTML=`<div>${things.map(part).join("")}<button class="main" id="ok">Got it</button></div>`;
-  document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
+  w.innerHTML=`<div>${things.map(part).join("")}<button class="main" id="ok" disabled>Got it</button></div>`;
+  document.body.appendChild(w);$("ok").onclick=()=>w.remove();setTimeout(()=>{const b=w.querySelector("#ok");if(b)b.disabled=false},1500)} // a moment to read it before it can be tapped away
 // keep the whole board and the buttons under it on screen without scrolling
 function fit(){
   if(!L || !cellEls?.length)return;
