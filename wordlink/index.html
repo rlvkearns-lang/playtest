@@ -39,6 +39,9 @@ h1{font-size:clamp(22px,7.5vw,30px);line-height:1.05;margin:0;font-weight:700}
 .pips i{width:7px;height:7px;border-radius:50%;background:rgba(42,35,48,.25);box-shadow:inset 0 0 0 1.5px rgba(42,35,48,.35)}
 .word.done .pips i{box-shadow:inset 0 0 0 1.5px #fff}
 @keyframes hint{50%{box-shadow:0 0 0 4px #fff,0 0 20px 8px #fff3a0}}
+svg.paths .snap{stroke-width:.34;stroke-dasharray:.5 0 .5 1;animation:snap .9s linear both}
+@keyframes snap{0%,14%,28%{stroke:#f0443e;stroke-dasharray:.5 0 .5 1;opacity:1}7%,21%{stroke:#ffb3ad}42%{stroke-dasharray:.5 0 .5 1;opacity:1}92%{opacity:1}100%{stroke:#f0443e;stroke-dasharray:0 1 0 1;opacity:0}}
+@keyframes fadeaway{to{opacity:0}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 svg.paths{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
 svg.paths polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -118,7 +121,7 @@ button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
 .win>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
 .win h2{font-size:30px;margin:0 0 6px}
 .win .big{font-size:26px;font-weight:700;margin:8px 0;color:#d9622b}
-@media(prefers-reduced-motion:reduce){.word.wrong,.word.hint,.chip{animation:none}}
+@media(prefers-reduced-motion:reduce){svg.paths .snap{animation:fadeaway .9s both}.word.wrong,.word.hint,.chip{animation:none}}
 body{font-family:var(--font);color:var(--ink);margin:0}
 main{height:100vh;height:100dvh;padding:max(clamp(8px,2.2vh,20px),env(safe-area-inset-top)) clamp(10px,3.2vw,18px) max(6px,env(safe-area-inset-bottom));gap:clamp(4px,1vh,10px);max-width:540px;justify-content:center}
 main>*{flex:none}
@@ -646,6 +649,10 @@ function step(nx){const cells=drag.cells,k=key(...nx);
   if(rockSet.has(k)||occupied().has(k))return false;
   cells.push(nx);drag.lastT=null;sfx("step",cells.length-1);return true}
 const NS="http://www.w3.org/2000/svg";
+// a hint takes a wrong line away: it turns red, snaps in the middle and pulls back into its two words
+function snapAway(l){const p=line(l.cells,"#f0443e","snap");p.setAttribute("pathLength","1");setTimeout(()=>p.remove(),950);
+  [l.a,l.b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");setTimeout(()=>d.classList.remove("wrong"),500)});
+  setTimeout(()=>{sfx("unlink");buzz(25);sparks(l.cells[Math.floor(l.cells.length/2)],"#f0443e",14)},380)}
 function bump(i,delay=0){const d=el(W(i).r,W(i).c);setTimeout(()=>{d.classList.remove("bump");void d.offsetWidth;d.classList.add("bump");d.addEventListener("animationend",()=>d.classList.remove("bump"),{once:true})},delay)}
 function pulseAlong(cells,delay=0){setTimeout(()=>{if(!fx)return;const p=document.createElementNS(NS,"polyline");p.setAttribute("points",cells.map(c=>pt(c).join(",")).join(" "));
   p.setAttribute("pathLength","1");p.setAttribute("class","pulse");p.setAttribute("stroke-width",".2");fx.appendChild(p);setTimeout(()=>p.remove(),600)},delay)}
@@ -733,7 +740,7 @@ $("hint").onclick=()=>{
   const k2=(x,y)=>[x,y].sort().join("|"),solKey=new Set(L.sol.map(([x,y])=>k2(x,y)));
   const bad=links.findIndex(l=>!solKey.has(k2(W(l.a).w,W(l.b).w)));
   session.hint();sfx("hint");if(cur)cur.hints++;logE("hint");hints--;store.set("hints",hints);$("hc").textContent=hints;
-  if(bad>=0){const l=links[bad];links.splice(bad,1);render();$("msg").textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;return}
+  if(bad>=0){const l=links[bad];links.splice(bad,1);render();snapAway(l);$("msg").textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;return}
   const done=new Set(links.map(l=>k2(W(l.a).w,W(l.b).w)));
   const sp=L.paths.find(p=>!done.has(k2(...p.pair)));if(!sp)return;
   const gl=line(sp.path,"#fff","ghost");setTimeout(()=>gl.remove(),3000);
