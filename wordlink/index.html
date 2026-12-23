@@ -422,7 +422,8 @@ const SFX=(()=>{
   const MAJ=[523,587,659,784,880,988,1047,1175,1319,1568],PENTA=[523,587,659,784,880,1047,1175,1319,1568,1760];
   const TYPE_NOTES={C:[0,4,7],S:[0,4,9],O:[0,3,7],P:[0,5,9]}; // a different chord for each link type
   const semi=(f,n)=>f*2**(n/12);
-  const RISE=[0,2,4,7,9,12,14,16,19,21];
+  // link notes climb one octave, then walk back down, and so on: a long board never gets shrill. The top is the 784 Hz the link sound always had
+  const RISE=[0,2,4,7,9,12,9,7,4,2],rise=i=>semi(392,RISE[i%RISE.length]);
   const SETS={
     beeps:{name:"Beeps",note:"Clean electronic beeps: the pitch climbs as your line grows, a click when it reaches a word, a chord for each link type.",
       // a beep with a little body: a soft triangle plus a quiet sine an octave down
@@ -431,10 +432,10 @@ const SFX=(()=>{
       step(i){this._b(MAJ[Math.min(i,9)],.06,.05)},
       back(i){this._b(MAJ[Math.min(i,9)]*.94,.045,.035)},
       arrive(i){const f=MAJ[Math.min(i+1,9)];this._b(f,.05,.06);note(f*2,.06,.03,"sine",{at:.035})},
-      // i: how many links are already on the board. Each one sounds higher than the last
-      link(t,i=0){const f=semi(523,RISE[Math.min(i,RISE.length-1)]),n=TYPE_NOTES[t||"C"];n.forEach((k,j)=>this._b(semi(f,k),.22,.06,j*.055));note(f*3,.18,.022,"sine",{at:.2})},
+// i: how many links are already on the board
+      link(t,i=0){const f=rise(i),n=TYPE_NOTES[t||"C"];n.forEach((k,j)=>this._b(semi(f,k),.22,.06,j*.055));note(f*2,.18,.018,"sine",{at:.2})},
       // an ordinary board solved: its links played back in order, then a soft chord
-      tune(n=4){const N=Math.min(n,RISE.length);for(let i=0;i<n;i++)this._b(semi(523,RISE[Math.min(i,N-1)]),.2,.06,i*.11);[0,4,7,12].forEach(k=>this._b(semi(523,k),.6,.035,n*.11+.05))},
+      tune(n=4){for(let i=0;i<n;i++)this._b(rise(i),.2,.06,i*.11);[0,4,7,12].forEach(k=>this._b(semi(392,k),.6,.035,n*.11+.05))},
       unlink(){note(520,.12,.05,"triangle",{to:300})},
       wrong(){note(233,.12,.05,"square",{attack:.01});note(185,.18,.05,"square",{at:.11,attack:.01})},
       hint(){this._b(880,.12,.05);this._b(1175,.16,.05,.1)},
