@@ -44,6 +44,8 @@ svg.paths .snap{stroke-width:.34;stroke-dasharray:.5 0 .5 1;animation:snap .9s l
 @keyframes fadeaway{to{opacity:0}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 svg.paths{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
+/* the light around the lines: a copy of them in white, blurred, on its own layer so the lines stay sharp */
+svg.paths.glow{filter:blur(4px);opacity:.75}
 svg.paths polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ghost{stroke:#fff;stroke-dasharray:.12 .18;opacity:.85}
 .found{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;justify-content:center}
@@ -54,7 +56,7 @@ svg.paths polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
 @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(1)}}
 svg.fx{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
 .pulse{fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:.18 1.2;animation:pulse .5s ease-out forwards}
-@keyframes pulse{from{stroke-dashoffset:.18;opacity:.95}to{stroke-dashoffset:-1;opacity:.6}}
+@keyframes pulse{from{stroke-dashoffset:.18;opacity:.95}60%{opacity:.8}to{stroke-dashoffset:-1;opacity:0}}
 .spark{animation:spark .5s ease-out forwards;transform-box:fill-box;transform-origin:center}
 @keyframes spark{0%{transform:translate(0,0) scale(1.2);opacity:1}65%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.5);opacity:0}}
 .flash{animation:flash .45s ease-out}
@@ -814,6 +816,7 @@ function build(){
     if(rockSet.has(k))d.classList.add("rock");
     if(wordAt.has(k)){const w=W(wordAt.get(k));d.classList.add("word");d.innerHTML=`<span class="pips"></span><span class="t">${w.w}</span>`;d.dataset.len=w.w.length}
     g.appendChild(d);cellEls.push(d)}
+  glow=document.createElementNS("http://www.w3.org/2000/svg","svg");glow.setAttribute("class","paths glow");glow.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);glow.setAttribute("preserveAspectRatio","none");g.appendChild(glow);
   svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","paths");svg.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);svg.setAttribute("preserveAspectRatio","none");g.appendChild(svg);
   fx=document.createElementNS("http://www.w3.org/2000/svg","svg");fx.setAttribute("class","fx");fx.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);fx.setAttribute("preserveAspectRatio","none");g.appendChild(fx);
   $("lvl").textContent=mode?dayName(mode,dayRun.no):"Level "+level;$("msg").textContent="";fit();render();
@@ -871,10 +874,10 @@ function pt([r,c]){const g=$("grid").getBoundingClientRect(),b=el(r,c).getBoundi
   return [((b.left+b.width/2-g.left)/g.width*L.n).toFixed(3),((b.top+b.height/2-g.top)/g.height*L.n).toFixed(3)]}
 function line(cells,color,cls){const p=document.createElementNS("http://www.w3.org/2000/svg","polyline");p.setAttribute("points",cells.map(c=>pt(c).join(",")).join(" "));
   p.setAttribute("stroke",color);p.setAttribute("stroke-width",cls?".12":".32");if(cls)p.setAttribute("class",cls);svg.appendChild(p);return p}
+let glow=null;
 function render(){
   if(!drag)store.set(slot("lines"),links.length&&!L.words.every((w,i)=>deg(i)===w.need)?{b:boardId(L),l:links}:null);
-  // a soft glow under every line: three wide faint strokes, much cheaper on a phone than a blur
-  svg.innerHTML="";[...links,...(drag?[drag]:[])].forEach(l=>[[.66,.06],[.55,.1],[.44,.18]].forEach(([w,o])=>{const g=line(l.cells,"#fff","glow");g.setAttribute("stroke-width",w);g.setAttribute("opacity",o)}));
+  svg.innerHTML="";glow.innerHTML="";[...links,...(drag?[drag]:[])].forEach(l=>glow.appendChild(line(l.cells,"#fff")));
   links.forEach(l=>line(l.cells,l.color));
   links.forEach(l=>{const m=l.cells[Math.floor(l.cells.length/2)],[x,y]=pt(m);const NS="http://www.w3.org/2000/svg";
     const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",".2");c.setAttribute("fill","#fff");c.setAttribute("stroke",l.color);c.setAttribute("stroke-width",".06");svg.appendChild(c);
@@ -982,7 +985,7 @@ let solved=null;function levelSolved(){if(solved)return;const expert=L.kind==="e
   hints+=solved.plus;store.set("hints",hints);store.set("lines",null);store.set("level",level+1)}
 // Experts, Monsters and dailies get the fanfare and confetti; other boards play their links back as a tune
 function celebrate(){const big=!!mode||L.kind==="expert";setTimeout(win,L.kind==="expert"?1700:big?1150:Math.max(900,links.length*110+650));unzoom();sfx(big?"win":"tune",links.length);buzz(big?[20,40,20,40,80]:[20,40,30]);
-  links.forEach((l,k)=>setTimeout(()=>{const pl=svg.querySelectorAll("polyline:not(.glow)")[k];if(pl){pl.classList.remove("flash");pl.getBoundingClientRect();pl.classList.add("flash")}pulseAlong(l.cells)},k*110));
+  links.forEach((l,k)=>setTimeout(()=>{const pl=svg.querySelectorAll("polyline")[k];if(pl){pl.classList.remove("flash");pl.getBoundingClientRect();pl.classList.add("flash")}pulseAlong(l.cells)},k*110));
   L.words.forEach((w,i)=>bump(i,150+(w.r+w.c)*45));if(big)setTimeout(confetti,250);if(L.kind==="expert"){setTimeout(confetti,700);setTimeout(confetti,1150)}}
 function reject(a,b,text){session.action();session.log("invalid");[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");d.addEventListener("animationend",()=>d.classList.remove("wrong"),{once:true})});
   sfx("wrong");buzz([40,50,40]);streak=0;if(cur)cur.wrong++;logE("wrong");$("msg").textContent=text;drag=null;render()}
