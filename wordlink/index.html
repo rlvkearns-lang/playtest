@@ -214,7 +214,7 @@ h1{transform:none;text-shadow:none}
 #skip.armed{background:#ffe3d6;color:#d2452a}
 .badge{position:absolute;top:-6px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#e8453c;color:#fff;font-size:14px;line-height:24px;font-weight:700;box-shadow:0 0 0 2px #fff}
 @media(max-height:620px){.btns button.round,#hint.round{width:50px;height:50px}.btns button.round svg{width:23px;height:23px}}
-/* link juice: board lights up, ripple, combo word */
+/* link juice: board lights up, ripple, the word you made */
 .arena{position:relative}
 #boardBox{position:relative}
 #boardBox.lit{animation:lit .55s ease-out}
@@ -224,8 +224,13 @@ h1{transform:none;text-shadow:none}
 .shine{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3}
 .shine:after{content:"";position:absolute;top:-20%;bottom:-20%;width:35%;left:-45%;background:linear-gradient(100deg,transparent,#fff9 50%,transparent);transform:skewX(-18deg);animation:shine .7s ease-out forwards}
 @keyframes shine{to{left:120%}}
-.combo{position:absolute;left:50%;top:-10px;z-index:5;pointer-events:none;font-weight:800;font-size:clamp(24px,8vw,36px);letter-spacing:-.5px;color:var(--c);-webkit-text-stroke:5px #fff;paint-order:stroke fill;text-shadow:0 3px 0 #0002;white-space:nowrap;animation:combo .9s cubic-bezier(.2,1.6,.4,1) forwards}
-@keyframes combo{0%{transform:translate(-50%,10px) scale(.4);opacity:0}25%{transform:translate(-50%,-6px) scale(1.12);opacity:1}70%{transform:translate(-50%,-10px) scale(1);opacity:1}100%{transform:translate(-50%,-26px) scale(.95);opacity:0}}
+.made{position:absolute;left:50%;top:50%;z-index:6;pointer-events:none;background:#fff;color:var(--c);border:3px solid var(--c);border-radius:999px;padding:6px 18px;font-weight:700;font-size:clamp(18px,6vw,26px);white-space:nowrap;box-shadow:0 6px 20px #0005;animation:made .95s both}
+@keyframes made{0%{opacity:0;transform:translate(-50%,-10%) scale(.7)}18%{opacity:1;transform:translate(-50%,-56%) scale(1.08)}28%,68%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-120%) scale(.95)}}
+#boardBox.depart{animation:depart .24s ease-in both}#boardBox.arrive{animation:arrive .34s cubic-bezier(.2,.8,.2,1) both}
+@keyframes depart{to{opacity:0;transform:translateX(-40px) scale(.96)}}@keyframes arrive{from{opacity:0;transform:translateX(40px) scale(.96)}}
+.plus1{position:absolute;left:50%;bottom:100%;font-size:17px;font-weight:700;color:#3a2a5c;white-space:nowrap;pointer-events:none;animation:plus1 1.8s ease-out both}
+@keyframes plus1{0%{opacity:0;transform:translate(-50%,14px)}15%,75%{opacity:1;transform:translate(-50%,-6px)}100%{opacity:0;transform:translate(-50%,-22px)}}
+@media(prefers-reduced-motion:reduce){#boardBox.depart,#boardBox.arrive{animation:none}.made,.plus1{animation:fadeaway 1s both}}
 .adbreak{position:fixed;inset:0;z-index:60;background:#111;color:#fff;display:grid;place-items:center;animation:rise .25s ease-out}
 .adbreak .adbody{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:15px;opacity:.85}
 .adbreak .adbody b{font-size:30px}
@@ -415,6 +420,7 @@ const SFX=(()=>{
   const MAJ=[523,587,659,784,880,988,1047,1175,1319,1568],PENTA=[523,587,659,784,880,1047,1175,1319,1568,1760];
   const TYPE_NOTES={C:[0,4,7],S:[0,4,9],O:[0,3,7],P:[0,5,9]}; // a different chord for each link type
   const semi=(f,n)=>f*2**(n/12);
+  const RISE=[0,2,4,7,9,12,14,16,19,21];
   const SETS={
     beeps:{name:"Beeps",note:"Clean electronic beeps: the pitch climbs as your line grows, a click when it reaches a word, a chord for each link type.",
       // a beep with a little body: a soft triangle plus a quiet sine an octave down
@@ -423,7 +429,10 @@ const SFX=(()=>{
       step(i){this._b(MAJ[Math.min(i,9)],.06,.05)},
       back(i){this._b(MAJ[Math.min(i,9)]*.94,.045,.035)},
       arrive(i){const f=MAJ[Math.min(i+1,9)];this._b(f,.05,.06);note(f*2,.06,.03,"sine",{at:.035})},
-      link(t){const n=TYPE_NOTES[t||"C"];n.forEach((k,i)=>this._b(semi(784,k),.22,.06,i*.055));note(semi(784,24),.18,.025,"sine",{at:.2})},
+      // i: how many links are already on the board. Each one sounds higher than the last
+      link(t,i=0){const f=semi(523,RISE[Math.min(i,RISE.length-1)]),n=TYPE_NOTES[t||"C"];n.forEach((k,j)=>this._b(semi(f,k),.22,.06,j*.055));note(f*3,.18,.022,"sine",{at:.2})},
+      // an ordinary board solved: its links played back in order, then a soft chord
+      tune(n=4){const N=Math.min(n,RISE.length);for(let i=0;i<n;i++)this._b(semi(523,RISE[Math.min(i,N-1)]),.2,.06,i*.11);[0,4,7,12].forEach(k=>this._b(semi(523,k),.6,.035,n*.11+.05))},
       unlink(){note(520,.12,.05,"triangle",{to:300})},
       wrong(){note(233,.12,.05,"square",{attack:.01});note(185,.18,.05,"square",{at:.11,attack:.01})},
       hint(){this._b(880,.12,.05);this._b(1175,.16,.05,.1)},
@@ -643,7 +652,8 @@ const session0=typeof playtest==="function"?playtest("wordlink"):{choose:l=>l,en
 let mode="",dayRun=null;
 const session=Object.fromEntries(["choose","end","log","action","hint"].map(k=>[k,(...a)=>mode?undefined:session0[k](...a)]));session.offer=(...a)=>session0.offer(...a);
 const slot=k=>mode?k+"_"+mode:k; // the daily and the monster keep their own unfinished lines and paid hints
-const COLORS=["#ff7a3d","#3aa8e8","#9b5de5","#2fae5a","#e8457c","#f2a705","#14a3a3","#7a5af8"];
+// line colours: deep enough for white words, light enough to stand out on the purple board
+const COLORS=["#cf4a26","#1573ab","#9a4fd0","#1f8250","#cc3570","#a06500","#0a8088","#4d6be0"],BRIGHT=["#ff7a3d","#3aa8e8","#9b5de5","#2fae5a","#e8457c","#f2a705","#14a3a3","#7a5af8"];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("wl2_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("wl2_"+k,JSON.stringify(v))}catch(e){}backUp()}};
 // In the app, a second copy of everything lives in the phone's own app storage, because phones may clear a web page's storage when space runs low.
@@ -669,7 +679,7 @@ const STRIPES="repeating-linear-gradient(45deg,rgba(0,0,0,.3) 0 6px,rgba(0,0,0,.
 function applyRock(){let st=$("rockStyle");if(!st){st=document.createElement("style");st.id="rockStyle";document.head.appendChild(st)}st.textContent=`#grid .rock{background:${STRIPES}!important;box-shadow:none!important}#grid .rock::after{display:none}`}
 const saveSettings=()=>{store.set("settings",settings);applyRock()};
 applyRock();
-function sfx(what,arg){if(!settings.sound)return;const set=SFX.SETS.beeps;try{(set[what]||set.step).call(set,arg)}catch(e){console.error(e)}}
+function sfx(what,...args){if(!settings.sound)return;const set=SFX.SETS.beeps;try{(set[what]||set.step).call(set,...args)}catch(e){console.error(e)}}
 // phones that support it (Android browsers; iPhones only once this is a real app)
 // in the app: real haptics (iPhone and Android); in a browser: the vibrate API where there is one
 const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
@@ -863,7 +873,9 @@ function line(cells,color,cls){const p=document.createElementNS("http://www.w3.o
   p.setAttribute("stroke",color);p.setAttribute("stroke-width",cls?".12":".32");if(cls)p.setAttribute("class",cls);svg.appendChild(p);return p}
 function render(){
   if(!drag)store.set(slot("lines"),links.length&&!L.words.every((w,i)=>deg(i)===w.need)?{b:boardId(L),l:links}:null);
-  svg.innerHTML="";links.forEach(l=>line(l.cells,l.color));
+  // a soft glow under every line: three wide faint strokes, much cheaper on a phone than a blur
+  svg.innerHTML="";[...links,...(drag?[drag]:[])].forEach(l=>[[.66,.06],[.55,.1],[.44,.18]].forEach(([w,o])=>{const g=line(l.cells,"#fff","glow");g.setAttribute("stroke-width",w);g.setAttribute("opacity",o)}));
+  links.forEach(l=>line(l.cells,l.color));
   links.forEach(l=>{const m=l.cells[Math.floor(l.cells.length/2)],[x,y]=pt(m);const NS="http://www.w3.org/2000/svg";
     const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",".2");c.setAttribute("fill","#fff");c.setAttribute("stroke",l.color);c.setAttribute("stroke-width",".06");svg.appendChild(c);
     const t=document.createElementNS(NS,"text");t.setAttribute("x",x);t.setAttribute("y",+y+.09);t.setAttribute("text-anchor","middle");t.setAttribute("font-size",".26");t.setAttribute("font-weight","700");t.setAttribute("fill",l.color);t.textContent=TYPES[l.t].sym;svg.appendChild(t)});
@@ -952,25 +964,26 @@ function linkJuice(l){bump(l.a);bump(l.b,60);pulseAlong(l.cells);const c=l.cells
   const [mr,mc]=c[Math.floor(c.length/2)];cellEls.forEach((d,k)=>{if(d.dataset.len)return;const r=Math.floor(k/L.n),cc=k%L.n,dist=Math.hypot(r-mr,cc-mc);
     d.classList.remove("wave");void d.offsetWidth;d.style.animationDelay=(dist*45)+"ms";d.classList.add("wave");d.addEventListener("animationend",()=>{d.classList.remove("wave");d.style.animationDelay=""},{once:true})});
   if(streak>=3){const sh=document.createElement("div");sh.className="shine";bx.appendChild(sh);setTimeout(()=>sh.remove(),800)}
-  if(streak>=2){const w=COMBO[Math.min(streak-2,COMBO.length-1)],e=document.createElement("div");e.className="combo";e.textContent=w;e.style.setProperty("--c",l.color);
-    document.querySelectorAll(".combo").forEach(x=>x.remove());bx.parentNode.appendChild(e);setTimeout(()=>e.remove(),950)}
+  // the word you made pops up over the board
+  bx.querySelectorAll(".made").forEach(x=>x.remove());const e=document.createElement("div");e.className="made";e.textContent=l.label;e.style.setProperty("--c",l.color);bx.appendChild(e);setTimeout(()=>e.remove(),1000);
   buzz(streak>=4?[18,30,18,30,30]:streak>=2?[15,30,25]:20)}
-const COMBO=["Nice!","Great!","Excellent!","Amazing!","Unreal!"];let streak=0;
+let streak=0;
 function confetti(){const box=document.createElement("div");box.className="confetti";
-  for(let k=0;k<48;k++){const i=document.createElement("i");i.style.left=Math.random()*100+"%";i.style.background=COLORS[k%COLORS.length];
+  for(let k=0;k<48;k++){const i=document.createElement("i");i.style.left=Math.random()*100+"%";i.style.background=BRIGHT[k%BRIGHT.length];
     i.style.setProperty("--t",(1.2+Math.random()*1.2).toFixed(2)+"s");i.style.setProperty("--dx",(Math.random()*120-60).toFixed(0)+"px");i.style.setProperty("--r",(Math.random()*720-360).toFixed(0)+"deg");
     i.style.animationDelay=(Math.random()*.3).toFixed(2)+"s";box.appendChild(i)}document.body.appendChild(box);setTimeout(()=>box.remove(),3000)}
 // the finish: lines flash one after another, tiles bounce in a wave, confetti, then the win card
 let party=false; // the board is solved and the confetti is on its way: nothing can be pressed until the card is up (#3 #6)
-["pointerdown","click"].forEach(t=>addEventListener(t,e=>{if(party){e.stopImmediatePropagation();e.preventDefault()}},true));
+["pointerdown","click"].forEach(t=>addEventListener(t,e=>{if(party&&!e.target.closest?.(".adbreak")){e.stopImmediatePropagation();e.preventDefault()}},true));
 // everything a win earns is saved here, and the saved level moves on, so closing the app before Next loses nothing and repeats nothing
 let solved=null;function levelSolved(){if(solved)return;const expert=L.kind==="expert",s=Math.round((Date.now()-cur.t0)/1000);solved={plus:0};
   session.end("win");logE("win",{s,...(expert?{expert:1}:{})});record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);
   if(expert){const g=stageOf(level);if(!cleared.includes(g)){cleared.push(g);store.set("cleared",cleared)}solved.plus=3}else if(wins%HINT_EVERY===0)solved.plus=1;
   hints+=solved.plus;store.set("hints",hints);store.set("lines",null);store.set("level",level+1)}
-function celebrate(){setTimeout(win,L.kind==="expert"?1700:1150);unzoom();sfx("win");buzz([20,40,20,40,80]);
-  links.forEach((l,k)=>setTimeout(()=>{const pl=svg.querySelectorAll("polyline")[k];if(pl){pl.classList.remove("flash");pl.getBoundingClientRect();pl.classList.add("flash")}pulseAlong(l.cells)},k*110));
-  L.words.forEach((w,i)=>bump(i,150+(w.r+w.c)*45));setTimeout(confetti,250);if(L.kind==="expert"){setTimeout(confetti,700);setTimeout(confetti,1150)}}
+// Experts, Monsters and dailies get the fanfare and confetti; other boards play their links back as a tune
+function celebrate(){const big=!!mode||L.kind==="expert";setTimeout(win,L.kind==="expert"?1700:big?1150:Math.max(900,links.length*110+650));unzoom();sfx(big?"win":"tune",links.length);buzz(big?[20,40,20,40,80]:[20,40,30]);
+  links.forEach((l,k)=>setTimeout(()=>{const pl=svg.querySelectorAll("polyline:not(.glow)")[k];if(pl){pl.classList.remove("flash");pl.getBoundingClientRect();pl.classList.add("flash")}pulseAlong(l.cells)},k*110));
+  L.words.forEach((w,i)=>bump(i,150+(w.r+w.c)*45));if(big)setTimeout(confetti,250);if(L.kind==="expert"){setTimeout(confetti,700);setTimeout(confetti,1150)}}
 function reject(a,b,text){session.action();session.log("invalid");[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");d.addEventListener("animationend",()=>d.classList.remove("wrong"),{once:true})});
   sfx("wrong");buzz([40,50,40]);streak=0;if(cur)cur.wrong++;logE("wrong");$("msg").textContent=text;drag=null;render()}
 function pathOk(cells,b){const t=W(b),e=cells[cells.length-1];if(e[0]!==t.r||e[1]!==t.c)return false;
@@ -982,7 +995,7 @@ function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(
   if(!r){const other=REL.get(wa)&&REL.get(wa).get(wb);
     return reject(a,b,other?`${A} and ${B} are "${TYPES[other.t].name}", which doesn't count on this board`:`${A} and ${B} don't link`)}
   session.action();links.push({a,b,cells:drag.cells.slice(),color:clearColor(drag.cells,drag.color),label:r.label,t:r.t});drag=null;
-  sfx("link",r.t);$("msg").textContent="";render();linkJuice(links[links.length-1]);
+  sfx("link",r.t,links.length-1);$("msg").textContent="";render();linkJuice(links[links.length-1]);
   if(L.words.every((w,i)=>deg(i)===w.need)){if(mode)daySolved();else levelSolved();party=true;setTimeout(celebrate,350)}
 }
 // finger lifted anywhere (or the browser took the touch away): drop the unfinished path
@@ -1041,12 +1054,11 @@ function stageWin(){const s=stageOf(level);const ti=themeAt(s),th=THEMES[ti],las
   $("next").onclick=()=>{timers.forEach(clearTimeout);sfx("play");buzz(12);w.remove();if(level===DAILY_FROM-1&&today()>=0)dailyUnlocked();else afterWin(levelUp)}}
 function win(){party=false;if(mode){if(!dayRun.over)daySolved();if(mode==="boss")sfx("rank",false);return dayCard(mode,dayRun.no,true)}
   levelSolved();showHints();if(L.kind==="expert")return stageWin();
-  const earned=solved.plus>0;
-  const left=HINT_EVERY-wins%HINT_EVERY,hintLine=earned?"+1 hint":`Next hint in ${left} level${left>1?"s":""}`;
-
-  const w=document.createElement("div");w.className="win rise";w.id="winbox";
-  w.innerHTML=`<div><h2>Linked!</h2><p>${links.map(l=>l.label).join(" · ")}</p><p>${hintLine}</p><button class="main" id="next">Next level</button></div>`;
-  document.body.appendChild(w);$("next").onclick=()=>{sfx("play");buzz(12);w.remove();afterWin(levelUp)};$("next").focus()}
+  // no card on an ordinary level: this board slides out and the next slides in. Nothing can be pressed on the way, except an ad
+  const plus=solved.plus,bx=$("boardBox");party=true;bx.classList.add("depart");
+  setTimeout(()=>afterWin(()=>{party=false;bx.classList.remove("depart");levelUp();bx.classList.add("arrive");setTimeout(()=>bx.classList.remove("arrive"),360);if(plus)gained(plus)}),matchMedia("(prefers-reduced-motion:reduce)").matches?0:240)}
+// a hint earned by winning floats up from the bulb
+function gained(n){const h=$("hint"),e=document.createElement("span");e.className="plus1";e.textContent=`+${n} hint`;h.appendChild(e);setTimeout(()=>e.remove(),1800);h.classList.remove("stuck");void h.offsetWidth;h.classList.add("stuck")}
 $("reset").onclick=()=>{session.end("reset");store.set(slot("lines"),null);build()};
 function gotHint(){logE("ad_watched");hints++;store.set("hints",hints);showHints();$("msg").textContent="Hint added"}
 function offerHint(){logE("ad_offer");if(NATIVE)return nativeOffer();session.offer($("msg"),"+1 hint",gotHint)}
