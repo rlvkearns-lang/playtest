@@ -1142,9 +1142,11 @@ const NATADS=(()=>{const A=()=>plug("AdMob"),real=()=>ADCFG.live&&!store.get("te
   async function load(){if(loaded||loading||noAds)return;loading=true;const was=real();try{await A().prepareInterstitial(opt("inter"));loaded=was===real()}catch(e){}loading=false}
   // shows a full-screen ad and always comes back exactly once, even if the ad never opens
   function show(run,ev,done){busy=true;const subs=[];let over=false,won=false;
-    const end=()=>{if(over)return;over=true;busy=false;clearTimeout(guard);subs.forEach(async h=>{try{(await h).remove()}catch(e){}});done(won)};
+    const end=()=>{if(over)return;over=true;busy=false;clearTimeout(guard);removeEventListener("touchstart",back,true);subs.forEach(async h=>{try{(await h).remove()}catch(e){}});done(won)};
+    // the ad covers the game, so a touch reaching the game means it is gone, even if the phone never said so
+    const back=()=>setTimeout(end,60);
     const guard=setTimeout(end,6000),on=(n,f)=>subs.push(A().addListener(n,f));
-    on(ev.showed,()=>clearTimeout(guard));on(ev.closed,end);on(ev.failed,end);if(ev.reward)on(ev.reward,()=>won=true);
+    on(ev.showed,()=>{clearTimeout(guard);setTimeout(()=>{if(!over)addEventListener("touchstart",back,true)},1000)});on(ev.closed,end);on(ev.failed,end);if(ev.reward)on(ev.reward,()=>won=true);
     Promise.resolve().then(run).catch(end)}
   return {forget(){loaded=false},start:()=>start().catch(()=>{}),ready(){if(noAds)return false;if(!loaded)start().then(load).catch(()=>{});return loaded&&!busy},
     interstitial(done){loaded=false;show(()=>A().showInterstitial(),{showed:"interstitialAdShowed",closed:"interstitialAdDismissed",failed:"interstitialAdFailedToShow"},()=>{done();load()})},
