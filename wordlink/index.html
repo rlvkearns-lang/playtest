@@ -422,8 +422,8 @@ const SFX=(()=>{
   const MAJ=[523,587,659,784,880,988,1047,1175,1319,1568],PENTA=[523,587,659,784,880,1047,1175,1319,1568,1760];
   const TYPE_NOTES={C:[0,4,7],S:[0,4,9],O:[0,3,7],P:[0,5,9]}; // a different chord for each link type
   const semi=(f,n)=>f*2**(n/12);
-  // link notes climb one octave, then walk back down, and so on: a long board never gets shrill. The top is the 784 Hz the link sound always had
-  const RISE=[0,2,4,7,9,12,9,7,4,2],rise=i=>semi(392,RISE[i%RISE.length]);
+  // link notes climb one octave, then start again from the bottom: a long board never gets shrill. The top is the 784 Hz the link sound always had
+  const RISE=[0,2,4,7,9,12],rise=i=>semi(392,RISE[i%RISE.length]);
   const SETS={
     beeps:{name:"Beeps",note:"Clean electronic beeps: the pitch climbs as your line grows, a click when it reaches a word, a chord for each link type.",
       // a beep with a little body: a soft triangle plus a quiet sine an octave down
