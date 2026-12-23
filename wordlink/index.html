@@ -1183,7 +1183,7 @@ function planHint(told){const solKey=new Set(L.sol.map(([x,y])=>pairKey(x,y))),b
   const hits=links.map(l=>{const c=new Set(l.cells.map(x=>key(...x)).filter(k=>!words.has(k)));return rest.filter(p=>p.path.some(x=>c.has(key(...x)))).length}),way=hits.indexOf(Math.max(...hits));
   return {way,why:"way:"+linkKey(links[way])}}
 // The words so far are right but the rest won't fit around them. The lines stay: name a different pair, one that can still be drawn if there is one.
-// Only when nothing else can be drawn does it also say which lines are in the way
+// Nothing is said about a line in the way. block only makes those pairs free to light again
 function planAround(told,broke){const done=new Set(links.map(linkKey)),words=new Set(L.words.map(w=>key(w.r,w.c))),taken=new Set(links.flatMap(l=>l.cells.map(c=>key(...c))).filter(k=>!words.has(k)));
   const rest=L.paths.filter(p=>!done.has(pairKey(...p.pair))).map(p=>({p,path:shortest(p.pair,taken,words),told:told.includes(pairKey(...p.pair))}));
   rest.sort((a,b)=>broke&&b.told-a.told||!!b.path-!!a.path||b.told-a.told); // with no hints left, the ones already paid for
@@ -1213,8 +1213,7 @@ $("hint").onclick=()=>{
   if(h.bad!=null){const l=links[h.bad];links.splice(h.bad,1);render();const n=document.createElement("span");snapAway(l);n.className="note";
     n.textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;$("msg").replaceChildren(n);return}
   h.show.pair.forEach(w=>{const x=L.words.find(o=>o.w===w),d=el(x.r,x.c);d.classList.remove("hint");void d.offsetWidth;d.classList.add("hint")});
-  $("msg").textContent=`Try ${h.show.pair[0].toUpperCase()} and ${h.show.pair[1].toUpperCase()}${block.length?`. ${inWay(block.map(l=>`"${l.label}"`))} in the way`:""}`};
-const inWay=n=>n.length<2?n[0]+" is":n.length<3?n.join(" and ")+" are":`${n[0]}, ${n[1]} and ${n.length-2} more are`;
+  $("msg").textContent=`Try ${h.show.pair[0].toUpperCase()} and ${h.show.pair[1].toUpperCase()}`};
 // Draws one whole link. The pair a hint already lit comes first, and any line in the way is taken off. Two taps, because these are rare
 let armed=null;const disarm=()=>{clearTimeout(armed);armed=null;$("draw").classList.remove("armed")};
 $("draw").onclick=()=>{
