@@ -39,6 +39,8 @@ h1{font-size:clamp(22px,7.5vw,30px);line-height:1.05;margin:0;font-weight:700}
 .pips i{width:7px;height:7px;border-radius:50%;background:rgba(42,35,48,.25);box-shadow:inset 0 0 0 1.5px rgba(42,35,48,.35)}
 .word.done .pips i{box-shadow:inset 0 0 0 1.5px #fff}
 @keyframes hint{50%{box-shadow:0 0 0 4px #fff,0 0 20px 8px #fff3a0}}
+svg.paths .inway{stroke-width:.32;animation:inway .6s ease-in-out 4 both}
+@keyframes inway{0%,100%{opacity:0}50%{opacity:.75}}
 svg.paths .snap{stroke-width:.34;stroke-dasharray:.5 0 .5 1;animation:snap .9s linear both}
 @keyframes snap{0%,14%,28%{stroke-dasharray:.5 0 .5 1;opacity:1}7%,21%{}42%{stroke-dasharray:.5 0 .5 1;opacity:1}92%{opacity:1}100%{stroke-dasharray:0 1 0 1;opacity:0}}
 @keyframes fadeaway{to{opacity:0}}
@@ -70,7 +72,7 @@ button.main{background:#ff7a3d;color:#fff}
 button.main:active,.get:active{transform:scale(.97)}
 html:not(.keys) button:focus-visible{outline:none}
 .keys button:focus-visible{outline:3px solid #2a6df4;outline-offset:2px}
-.msg{min-height:24px;text-align:center}
+.msg{text-wrap:balance;min-height:24px;text-align:center}
 .how{font-size:15px;opacity:.85;margin:0}
 .gear{background:#fff;border:0;border-radius:999px;width:40px;height:40px;font-size:20px;box-shadow:0 3px 0 rgba(0,0,0,.12);cursor:pointer;padding:0}
 .topR{display:flex;gap:8px;align-items:center}
@@ -129,7 +131,7 @@ html:not(.keys) button:focus-visible{outline:none}
 .win>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
 .win h2{font-size:30px;margin:0 0 6px}
 .win .big{font-size:26px;font-weight:700;margin:8px 0;color:#d9622b}
-@media(prefers-reduced-motion:reduce){svg.paths .snap{animation:fadeaway .9s both}.word.wrong,.word.hint,.chip.new{animation:none}}
+@media(prefers-reduced-motion:reduce){svg.paths .snap{animation:fadeaway .9s both}.word.wrong,.word.hint,.chip.new{animation:none}svg.paths .inway{animation:none;opacity:.5}}
 body{font-family:var(--font);color:var(--ink);margin:0}
 main{height:100vh;height:100dvh;padding:max(clamp(8px,2.2vh,20px),env(safe-area-inset-top)) clamp(10px,3.2vw,18px) max(6px,env(safe-area-inset-bottom));gap:clamp(4px,1vh,10px);max-width:540px;justify-content:center}
 main>*{flex:none}
@@ -162,8 +164,8 @@ button{font-family:inherit;font-weight:700}
 .found{flex-wrap:nowrap;min-height:0;height:24px;overflow-x:auto;align-items:center;justify-content:flex-start;scrollbar-width:none}
 .chip{white-space:nowrap;flex:none;font-size:12px;line-height:20px;padding:1px 9px}
 .chip:first-child{margin-left:auto}.chip:last-child{margin-right:auto}
-.msg{font-size:17px;font-weight:600;height:48px;min-height:0;line-height:20px;display:flex;justify-content:center;align-items:center;gap:5px}
-.msg .note{padding:4px 14px;border-radius:14px;color:#fff;background:#c23a2e;text-wrap:balance;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}.msg .note.good{background:#1d7f45}
+.msg{text-wrap:balance;font-size:17px;font-weight:600;height:48px;min-height:0;line-height:20px;display:flex;justify-content:center;align-items:center;gap:5px}
+.msg .note{padding:4px 14px;border-radius:14px;color:#fff;background:#c23a2e;text-wrap:balance;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 .msg button{font-size:15px;min-height:32px;padding:0 6px;margin:0!important}
 .btns{flex-wrap:nowrap;gap:8px}
 .btns button{display:flex;justify-content:center;align-items:center;flex:1;padding:0 4px;font-size:15px;white-space:nowrap;min-height:46px}
@@ -1177,6 +1179,14 @@ function planHint(told){const solKey=new Set(L.sol.map(([x,y])=>pairKey(x,y))),b
   if(fits(rest.map(p=>p.pair)))for(const p of rest){const others=rest.filter(q=>q!==p).map(q=>q.pair);for(const q of [free(p.path)?p.path:null,shortest(p.pair,taken,words)])if(q&&fits(others,q))return {show:p,path:q}}
   const hits=links.map(l=>{const c=new Set(l.cells.map(x=>key(...x)).filter(k=>!words.has(k)));return rest.filter(p=>p.path.some(x=>c.has(key(...x)))).length}),way=hits.indexOf(Math.max(...hits));
   return {way,why:"way:"+linkKey(links[way])}}
+// The words so far are right but the rest won't fit around them. The lines stay: name a different pair, one that can still be drawn if there is one.
+// Only when nothing else can be drawn does it also say which lines are in the way
+function planAround(told,broke){const done=new Set(links.map(linkKey)),words=new Set(L.words.map(w=>key(w.r,w.c))),taken=new Set(links.flatMap(l=>l.cells.map(c=>key(...c))).filter(k=>!words.has(k)));
+  const rest=L.paths.filter(p=>!done.has(pairKey(...p.pair))).map(p=>({p,path:shortest(p.pair,taken,words),told:told.includes(pairKey(...p.pair))}));
+  rest.sort((a,b)=>broke&&b.told-a.told||!!b.path-!!a.path||b.told-a.told); // with no hints left, the ones already paid for
+  const {p,path}=rest[0];if(path)return {show:p,path,block:[]};
+  const keep=links.slice(),block=[];for(let i=0;i<40;i++){const h=planHint(told);if(!h||h.show)break;block.push(links.splice(h.bad??h.way,1)[0])}links=keep;
+  return {show:p,path:null,block}}
 function shortest([a,b],taken,words){const at=w=>{const x=L.words.find(o=>o.w===w);return [x.r,x.c]},end=key(...at(b)),from=new Map([[key(...at(a)),null]]),q=[at(a)];
   while(q.length){const c=q.shift();for(const [dr,dc] of [[0,1],[1,0],[0,-1],[-1,0]]){const x=[c[0]+dr,c[1]+dc],k=key(...x);if(x[0]<0||x[1]<0||x[0]>=L.n||x[1]>=L.n||from.has(k)||rockSet.has(k)||taken.has(k)||words.has(k)&&k!==end)continue;from.set(k,c);if(k===end){const out=[x];let y=c;while(y){out.unshift(y);y=from.get(key(...y))}return out}q.push(x)}}return null}
 // stuck: 30 seconds on the board without a new link, or 3 wrong ones in a row. The bulb nudges then, and every 12 seconds until something links
@@ -1189,18 +1199,19 @@ setInterval(()=>{if(!L||!cur||document.hidden||party||$("winbox")||!$("home").cl
 $("hint").onclick=()=>{
   idle={s:0,b:cur&&cur.b,n:links.length,w:cur?cur.wrong:0,next:0};
   // a hint already paid for on this board is free to see again, even with none left
-  const id=boardId(L),had=store.get(slot("hinted"),null),told=had&&had.b===id?had.k:[],h=planHint(told);if(!h)return;const what=h.show?pairKey(...h.show.pair):h.why;
+  const id=boardId(L),had=store.get(slot("hinted"),null),told=had&&had.b===id?had.k:[],broke=hints<=0&&!freeHints();let h=planHint(told);if(!h)return;if(h.way!=null)h=planAround(told,broke);const what=h.show?pairKey(...h.show.pair):h.why,block=h.block||[];
   if(!told.includes(what)){
-    if(hints<=0&&!freeHints()){if($("msg").querySelector("button"))return;
+    if(broke){if($("msg").querySelector("button"))return;
       $("msg").textContent=`You earn a hint every ${HINT_EVERY} levels you finish.`;
       offer("+1 hint",gotHint);return}
-    store.set(slot("hinted"),{b:id,k:told.concat(what,h.way!=null?[linkKey(links[h.way])]:[])}); // seeing that link's new route is part of the same hint
+    store.set(slot("hinted"),{b:id,k:told.concat(what,block.map(linkKey))}); // the words on the lines in the way are free to see again too
     session.hint();if(cur)cur.hints++;if(dayRun){dayRun.h++;dayTick()}logE("hint");if(!freeHints())hints--;store.set("hints",hints);showHints();STATS.hint()}
-  sfx("hint");unzoom();const off=h.bad??h.way;
-  if(off!=null){const l=links[off];links.splice(off,1);render();const n=document.createElement("span"),good=h.way!=null;snapAway(l,good?"#2fae5a":undefined);n.className=good?"note good":"note"; // green: the words were right
-    n.textContent=good?`"${l.label}" is right! Draw it another way.`:`"${l.label}" is a real link, but it isn't part of the answer.`;$("msg").replaceChildren(n);return}
+  sfx("hint");unzoom();
+  if(h.bad!=null){const l=links[h.bad];links.splice(h.bad,1);render();const n=document.createElement("span");snapAway(l);n.className="note";
+    n.textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;$("msg").replaceChildren(n);return}
   h.show.pair.forEach(w=>{const x=L.words.find(o=>o.w===w),d=el(x.r,x.c);d.classList.remove("hint");void d.offsetWidth;d.classList.add("hint")});
-  $("msg").textContent=`Try ${h.show.pair[0].toUpperCase()} and ${h.show.pair[1].toUpperCase()}`};
+  $("msg").textContent=`Try ${h.show.pair[0].toUpperCase()} and ${h.show.pair[1].toUpperCase()}${block.length?`. The blinking line${block.length>1?"s are":" is"} in the way`:""}`;
+  block.forEach(l=>{const p=line(l.cells,"#fff","inway");setTimeout(()=>p.remove(),2400)})};
 // Draws one whole link. The pair a hint already lit comes first, and any line in the way is taken off. Two taps, because these are rare
 let armed=null;const disarm=()=>{clearTimeout(armed);armed=null;$("draw").classList.remove("armed")};
 $("draw").onclick=()=>{
