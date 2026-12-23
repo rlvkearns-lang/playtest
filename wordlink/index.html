@@ -713,7 +713,7 @@ const STATS=(()=>{const P=n=>NATIVE&&Capacitor.Plugins?Capacitor.Plugins[n]:null
   const allowed=()=>ok===null?!europe:ok;
   const out=(name,params)=>{try{Promise.resolve(fb().logEvent({name,params})).catch(()=>{})}catch(e){}};
   const send=(name,params)=>{if(!fb()||ok===false)return;params={level,mode:mode||"levels",...params};if(on)out(name,params);else if(waiting.length<200)waiting.push([name,params])};
-  async function begin(){if(!fb()||on||!allowed())return;try{await fb().setEnabled({enabled:true});await fb().setUserProperty({key:"build",value:ADCFG.live?"live":"test"})}catch(e){return}
+  async function begin(){if(!fb()||on||!allowed())return;try{await fb().setEnabled({enabled:true});await fb().setUserProperty({key:"build",value:ADCFG.live?"live":store.get("tester",false)?"test":"friends"})}catch(e){return}
     if(!allowed())return;on=true;waiting.splice(0).forEach(x=>out(...x));tune()}
   // numbers you can change in Firebase without an update. Anything silly or missing keeps the built-in value
   async function tune(){const c=P("FirebaseRemoteConfig");if(!c)return;const num=async(k,lo,hi,set)=>{const v=(await c.getNumber({key:k})).value;if(Number.isInteger(v)&&v>=lo&&v<=hi)set(v)};
@@ -758,7 +758,7 @@ const themeStage=i=>i<=20?i-1:23+(i-21)*4,themeAt=s=>THEMES.findIndex((_,i)=>i&&
 function applyTheme(){const t=THEMES[settings.theme]||THEMES[0],r=document.documentElement.style;
   r.setProperty("--board",t[1]);r.setProperty("--cell",t[2]);r.setProperty("--cell2",t[3]);document.body.style.background=t[4];r.setProperty("--page",t[4]);document.body.style.color=settings.theme?"var(--ink)":""}
 if(!(settings.theme>=0&&themeUnlocked(settings.theme)))settings.theme=0;applyTheme();
-function TESTING(){return !ADCFG.live&&(NATIVE||!!window.LINK_TEST||location.hash==="#test")} // LINK_TEST: set only in the private copy
+function TESTING(){return !ADCFG.live&&(NATIVE&&store.get("tester",false)||!!window.LINK_TEST||location.hash==="#test")} // LINK_TEST: set only in the private copy
 // unlimited hints and drawn links while testing, unless switched off in Settings (needed to test the hint ad)
 function freeHints(){return TESTING()&&settings.free!==false}
 let draws=store.get("draws",2); // drawn links: their own count, 2 to start, +1 for every Expert, Monster and weekend monster
@@ -1247,7 +1247,7 @@ function resultsText(){
 async function sendResults(btn){const text=resultsText();
   if(navigator.share){try{await navigator.share({title:"Linktionary results",text});return}catch(e){if(e&&e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied! Paste it in a message"}catch(e){prompt("Copy this and send it:",text)}}
-// jump to any level while testing: in the app until ADCFG.live is true, in a browser only with #test on the address
+// jump to any level while testing: in the app after 5 taps on the word Settings (never once ADCFG.live is true), in a browser only with #test on the address
 const testRow=()=>TESTING()?`<form class="row" id="sJump"><label class="free">∞ hints<input type="checkbox" class="sw" id="sFree"${freeHints()?" checked":""}></label><span class="jump">Level<input id="sLevel" type="number" inputmode="numeric" min="1" max="${LEVELS.length}" value="${level}" aria-label="Go to level"><button>Go</button></span></form>`:"";
 function jumpTo(n){level=Math.min(LEVELS.length,Math.max(1,Math.round(n)||level));store.set("level",level);store.set("warn"+level,false);taught=level>1?["C"]:[];store.set("taught",taught);if(level===2)store.set("introUndo",false);
   $("winbox")?.remove();$("home").classList.add("gone");leaveDay();built=true;build()}
@@ -1262,6 +1262,7 @@ function openSettings(){
     ${NATIVE?appSettings():`<button class="main" id="sSend">Send my results</button>`}
     <button class="main" id="sDone" style="background:#6e6789">Done</button></div>`;
   document.body.appendChild(w);
+  let taps=0;if(NATIVE&&!ADCFG.live)w.querySelector("h2").onclick=()=>{if(++taps<5)return;store.set("tester",!store.get("tester",false));buzz(30);showHints();w.remove();openSettings()};
   $("sSound").onchange=e=>{settings.sound=e.target.checked;saveSettings();if(settings.sound)sfx("link","C")};
   $("sVibe").onchange=e=>{settings.vibe=e.target.checked;saveSettings();buzz(30)};
   $("sBig").onchange=e=>{settings.big=e.target.checked;saveSettings()};
