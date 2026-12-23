@@ -1104,6 +1104,8 @@ function gained(n){const h=$("hint"),e=document.createElement("span");e.classNam
 $("reset").onclick=()=>{session.end("reset");store.set(slot("lines"),null);build()};
 function gotHint(){logE("ad_watched");STATS.ad("hint");hints++;store.set("hints",hints);showHints();$("msg").textContent="Hint added"}
 function gotDraw(){logE("ad_watched");STATS.ad("link");addDraws(1);$("msg").textContent="Link added"}
+// the same offer is already up, or its ad is loading
+const offering=t=>{const b=$("msg").querySelector("button");return !!b&&(b.disabled||$("msg").textContent.startsWith(t))};
 function offer(what,got){logE("ad_offer");if(NATIVE)return nativeOffer(what,got);session.offer($("msg"),what,got)}
 
 // ads between levels: one after every AD_EVERY wins, never in the first AD_FROM levels or before an Expert
@@ -1216,8 +1218,7 @@ $("hint").onclick=()=>{
   // a hint already paid for on this board is free to see again, even with none left
   const id=boardId(L),had=store.get(slot("hinted"),null),told=had&&had.b===id?had.k:[],broke=hints<=0&&!freeHints();let h=planHint(told);if(!h)return;if(h.way!=null)h=planAround(told,broke);const what=h.show?pairKey(...h.show.pair):h.why,block=h.block||[];
   if(!told.includes(what)){
-    if(broke){if($("msg").querySelector("button"))return;
-      $("msg").textContent=`You earn a hint every ${HINT_EVERY} levels you finish.`;
+    if(broke){const t=`You earn a hint every ${HINT_EVERY} levels you finish.`;if(offering(t))return;$("msg").textContent=t;
       offer("+1 hint",gotHint);return}
     store.set(slot("hinted"),{b:id,k:told.concat(what,block.map(linkKey))}); // the words on the lines in the way are free to see again too
     session.hint();if(cur)cur.hints++;if(dayRun){dayRun.h++;dayTick()}logE("hint");if(!freeHints())hints--;store.set("hints",hints);showHints();STATS.hint()}
@@ -1236,7 +1237,7 @@ $("draw").onclick=()=>{
   const now=links;links=keep;if(!h||!h.show)return;
   const what=pairKey(...h.show.pair),paid=mine.includes(what)||freeHints();
   if(!paid){
-    if(draws<1){if($("msg").querySelector("button"))return;$("msg").textContent="You get one for every Expert you beat.";offer("+1 link",gotDraw);return}
+    if(draws<1){const t="You get one for every Expert you beat.";if(offering(t))return;$("msg").textContent=t;offer("+1 link",gotDraw);return}
     if(!armed){$("msg").textContent="Tap again to draw a link";$("draw").classList.add("armed");armed=setTimeout(()=>{disarm();$("msg").textContent=""},3000);return}
     addDraws(-1)}
   disarm();idle={s:0,b:cur&&cur.b,n:now.length,w:cur?cur.wrong:0,next:0};
