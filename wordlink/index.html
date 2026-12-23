@@ -398,7 +398,14 @@ h1{transform:none;text-shadow:none}
 const SFX=(()=>{
   let AC=null,master=null,bus=null,opening=null; // bus: where notes go while the opening sound is being laid out, so a tap can fade it
   const ctx=()=>{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.9;master.connect(AC.destination)}
-    if(AC.state==="suspended")AC.resume();return AC};
+    if(AC.state!=="running")revive();return AC};
+  // iPhones stop the sound for a call, the lock screen or another app ("interrupted"), and can come back saying "running" with the clock frozen.
+  // Ask it to carry on, and if the clock still isn't moving a moment later, start a new one
+  let checking=0;
+  const revive=()=>{try{AC.resume().catch(()=>{})}catch(e){}};
+  function wake(){if(!AC||document.hidden)return;if(AC.state!=="running")revive();if(checking)return;const a=AC,t=a.currentTime;
+    checking=setTimeout(()=>{checking=0;if(AC!==a||document.hidden||a.state==="running"&&a.currentTime>t||navigator.userActivation&&!navigator.userActivation.hasBeenActive&&a.state==="suspended")return;AC=null;opening=null;try{a.close().catch(()=>{})}catch(e){}ctx()},400)}
+  document.addEventListener("visibilitychange",wake);document.addEventListener("pointerdown",wake,true);
   // one note: frequency, length, volume, wave, optional pitch slide target, start delay
   function note(f,d=.1,v=.08,type="sine",{to=null,at=0,attack=.005}={}){
     try{const a=ctx(),t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
@@ -736,7 +743,7 @@ function record(result){if(!cur||mode)return;const s=Math.round((Date.now()-cur.
 // stages: 10 levels each (level 5 Hard, level 10 Expert), named by league and tier
 const LEAGUES=[["Bronze","#c07a3a"],["Silver","#8f97a8"],["Gold","#d4a017"],["Platinum","#5aa6a6"],["Diamond","#5b7cfa"],
   ["Sapphire","#1f55c4"],["Obsidian","#3a2c57"],["Challenger","#d63a32"],["Elite","#2a9a4a"],["Master","#8d42d6"],["Grandmaster","#cc2a63"],["Champion","#d97a0c"],["Legend","#e8452c"]],TIERS=["I","II","III","IV"];
-// STAGES counts the leagues that have levels; the ones after that say "Coming soon"
+// STAGES counts the leagues that have levels; a page of leagues with no levels yet stays hidden
 const STAGES=LEVELS.length/10,allDone=()=>level>LEVELS.length,stageOf=lv=>Math.min(STAGES-1,Math.floor((lv-1)/10)),posOf=lv=>lv>LEVELS.length?10:(lv-1)%10;
 const stageName=s=>LEAGUES[Math.floor(s/4)][0]+" "+TIERS[s%4];
 let cleared=store.get("cleared",[]);
@@ -873,7 +880,7 @@ const MONSTER='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 34L14 
 function warn(kind){const w=document.createElement("div");w.className="win warn "+kind+(L.monster?" monster":"");w.id="winbox";const s=stageOf(level);
   w.innerHTML=kind==="hard"?`<div><div class="icon">🔥</div><h2>Hard level</h2><p>Tougher than usual.</p><button class="main" id="ok">I'm ready</button></div>`
     :L.monster?`<div><div class="icon">${MONSTER}</div><h2>${mode?"Weekend monster":"Monster level"}</h2><p>${mode?"Win: +3 hints.":"Beat it to reach "+(level>=STAGES*10?"the end":LEAGUES[Math.floor(s/4)+1][0])+"."}</p><button class="main" id="ok">Let's go</button></div>`
-    :`<div><div class="icon">★</div><h2>Expert level</h2><p>Win: +3 hints${themeAt(s)>0?" and a new colour":""}.</p><button class="main" id="ok">Let's go</button></div>`;
+    :`<div><div class="icon">★</div><h2>Expert level</h2><p>Win: +3 hints${themeAt(s)>0?" and a new color":""}.</p><button class="main" id="ok">Let's go</button></div>`;
   document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
 // the kinds leave the card and land in the bar above the board, so players know to look there
 function flyUp(w){const from=[...w.querySelectorAll(".nm")].map(e=>[e,e.getBoundingClientRect()]);w.remove();if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
@@ -1129,6 +1136,8 @@ const NATADS=(()=>{const A=()=>plug("AdMob"),real=()=>ADCFG.live&&!store.get("te
   async function start(){return started||=(async()=>{const a=A();if(!a)throw Error("no AdMob");
       let c=await a.requestConsentInfo();if(c.isConsentFormAvailable&&c.status==="REQUIRED")c=await a.showConsentForm();
       privacyChoices=c.privacyOptionsRequirementStatus==="REQUIRED";if(!c.canRequestAds)throw Error("no consent");
+      // Apple's own question, once, before the first ad. The game carries on whatever the answer is
+      if(Capacitor.getPlatform()==="ios")try{if((await a.trackingAuthorizationStatus()).status==="notDetermined")await a.requestTrackingAuthorization()}catch(e){}
       await a.initialize({maxAdContentRating:"General"});load()})().catch(e=>{started=null;throw e})}
   async function load(){if(loaded||loading||noAds)return;loading=true;const was=real();try{await A().prepareInterstitial(opt("inter"));loaded=was===real()}catch(e){}loading=false}
   // shows a full-screen ad and always comes back exactly once, even if the ad never opens
@@ -1258,7 +1267,7 @@ function openSettings(){
     <label class="row">Sound<input type="checkbox" class="sw" id="sSound"${settings.sound?" checked":""}></label>
     <label class="row"><span>Vibration<small>${NATIVE||navigator.vibrate?"":"Your browser can't vibrate. iPhones only can once this is an app."}</small></span><input type="checkbox" class="sw" id="sVibe"${settings.vibe?" checked":""}></label>
     <label class="row"><span>Bigger words<small>Shows the word you touch. Or pinch the board to zoom.</small></span><input type="checkbox" class="sw" id="sBig"${settings.big?" checked":""}></label>
-    <div class="row" style="margin-bottom:0"><span>Board colour<small>Beat Expert levels to unlock more</small></span></div><div class="themes" id="sTheme">${THEMES.map((t,i)=>`<button class="th${i===settings.theme?" on":""}${themeUnlocked(i)?"":" locked"}" data-i="${i}" style="background:${t[1]}" aria-label="${t[0]}${themeUnlocked(i)?"":" (locked)"}" title="${themeUnlocked(i)?t[0]:"Beat "+stageName(themeStage(i))}"><i style="background:${t[2]}"></i><i style="background:${t[3]}"></i><i style="background:${t[3]}"></i><i style="background:${t[2]}"></i>${themeUnlocked(i)?"":`<span class="lk">🔒</span>`}</button>`).join("")}</div>
+    <div class="row" style="margin-bottom:0"><span>Board color<small>Beat Expert levels to unlock more</small></span></div><div class="themes" id="sTheme">${THEMES.map((t,i)=>`<button class="th${i===settings.theme?" on":""}${themeUnlocked(i)?"":" locked"}" data-i="${i}" style="background:${t[1]}" aria-label="${t[0]}${themeUnlocked(i)?"":" (locked)"}" title="${themeUnlocked(i)?t[0]:"Beat "+stageName(themeStage(i))}"><i style="background:${t[2]}"></i><i style="background:${t[3]}"></i><i style="background:${t[3]}"></i><i style="background:${t[2]}"></i>${themeUnlocked(i)?"":`<span class="lk">🔒</span>`}</button>`).join("")}</div>
     ${testRow()}
     ${NATIVE?appSettings():`<button class="main" id="sSend">Send my results</button>`}
     <button class="main" id="sDone" style="background:#6e6789">Done</button></div>`;
@@ -1280,12 +1289,12 @@ $("lvl").onclick=()=>{if(!TESTING())return;openSettings();$("sLevel").focus();$(
 const tap=f=>()=>{sfx("menu");buzz(10);f()}; // menu buttons: a light pop
 $("gear").onclick=tap(openSettings);
 // two pages side by side: metals and gems, then titles. Each scrolls on its own
-const MAP_PAGES=[[0,7],[7,LEAGUES.length]];
+const MAP_PAGES=[[0,7],[7,LEAGUES.length]].filter(([a])=>a*4<STAGES);
 function openMap(){const w=document.createElement("div");w.className="win map";w.id="winbox";const now=stageOf(level),page=MAP_PAGES.findIndex(([a,b])=>now/4<b);
   const row=li=>li*4>=STAGES?`<div class="lgrow soon"><div class="lg">${badge(li)}${LEAGUES[li][0]}<small>Coming soon</small></div></div>`:`<div class="lgrow"><div class="lg" style="color:${LEAGUES[li][1]}">${badge(li)}${LEAGUES[li][0]}</div><div class="tiers">${TIERS.map((t,ti)=>{const s=li*4+ti,c=cleared.includes(s);
     return `<div class="tier${c?" cleared":s===now?" now":""}">${t}<small>${c?"✓":s===now?`${posOf(level)}/10`:s<now?"skipped":"🔒"}</small></div>`}).join("")}</div></div>`;
   w.innerHTML=`<div><h2>Leagues</h2><div class="pages" id="mPages">${MAP_PAGES.map(([a,b])=>`<div class="pg" tabindex="0">${LEAGUES.slice(a,b).map((_,i)=>row(a+i)).join("")}</div>`).join("")}</div>
-    <div class="dots">${MAP_PAGES.map((_,i)=>`<button aria-label="Page ${i+1}"></button>`).join("")}</div>
+    <div class="dots">${MAP_PAGES.length<2?"":MAP_PAGES.map((_,i)=>`<button aria-label="Page ${i+1}"></button>`).join("")}</div>
     <button class="main" id="mDone">Close</button></div>`;
   document.body.appendChild(w);const P=$("mPages"),dots=[...w.querySelectorAll(".dots button")],mark=()=>{const k=Math.round(P.scrollLeft/P.clientWidth);dots.forEach((d,i)=>d.classList.toggle("on",i===k))};
   P.scrollLeft=page*P.clientWidth;const cur=w.querySelector(".tier.now")?.closest(".lgrow"),pg=cur?.parentNode;if(cur)pg.scrollTop=cur.offsetTop-pg.clientHeight/2+cur.offsetHeight/2;
