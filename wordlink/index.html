@@ -398,7 +398,7 @@ h1{transform:none;text-shadow:none}
 // Each set plays the same moments: start a line, each step, step back, link made (by link type),
 // unlink, wrong link, hint, win. The game and sounds.html share this file.
 const SFX=(()=>{
-  let AC=null,master=null;
+  let AC=null,master=null,bus=null,opening=null; // bus: where notes go while the opening sound is being laid out, so a tap can fade it
   const ctx=()=>{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.9;master.connect(AC.destination)}
     if(AC.state==="suspended")AC.resume();return AC};
   // one note: frequency, length, volume, wave, optional pitch slide target, start delay
@@ -406,7 +406,7 @@ const SFX=(()=>{
     try{const a=ctx(),t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
       if(to)o.frequency.exponentialRampToValueAtTime(to,t+d*.8);
       g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+d);
-      o.connect(g).connect(master);o.start(t);o.stop(t+d+.02)}catch(e){}}
+      o.connect(g).connect(bus||master);o.start(t);o.stop(t+d+.02)}catch(e){}}
   // a struck bar or bell: a main note plus quieter overtones
   const struck=(f,d,v,parts,at=0)=>parts.forEach(([m,amp])=>note(f*m,d*(m===1?1:.5),v*amp,"sine",{at}));
   // a short burst of filtered noise: clicks and taps
@@ -448,6 +448,11 @@ const SFX=(()=>{
       menu(){noise(.02,.04,3000,1.2);this._b(659,.1,.05);this._b(988,.14,.045,.07)},
       // tapping the Level button: a quick rising pop with a sparkle on top
       play(){noise(.025,.05,3200,1.2);note(392,.14,.07,"triangle",{to:784,attack:.004});this._b(784,.12,.05,.09);this._b(1175,.16,.045,.15);note(2349,.12,.018,"sine",{at:.2})},
+      // the logo coming together: a soft bump as the L lands, a pluck for each letter, a quiet chord. late: seconds of the animation already gone
+      home(late=0){const a=ctx();opening=bus=a.createGain();bus.connect(master);const b=(f,d,v,at)=>{if(at>=late)this._b(f,d,v,at-late)};
+        if(late<.56)note(150,.2,.1,"sine",{to:80,at:.56-late});
+        [0,2,4].forEach((k,i)=>b(semi(392,k),.13,.045,.67+i*.06));[4,5,7,9,11,12,14].forEach((k,i)=>b(semi(392,k),.1,.026,.87+i*.045));
+        [0,4,7,12].forEach(k=>b(semi(392,k),.6,.024,1.24));bus=null},
       // new tier: ta-ta-ta-daa. New league: the full fanfare with drums, cymbals and a sparkle
       rank(big){
         if(!big){horns([[[7],0,.1],[[7],.12,.1],[[7],.24,.1],[[12,16,19],.36,.75]],.05);drum(.36,.12);cymbal(.36,.025);[2093,2637,3136].forEach((f,i)=>note(f,.25,.014,"sine",{at:.42+i*.07}));return}
@@ -459,7 +464,7 @@ const SFX=(()=>{
         [0,4,7,12,16].forEach((k,i)=>this._b(semi(523,k),.2,.065,i*.09));
         [0,4,7,12].forEach(k=>this._b(semi(523,k+12),.7,.035,.5));[0,1,2,3].forEach(i=>note(semi(2093,i*5),.08,.02,"sine",{at:.55+i*.06}))}},
   };
-  return {SETS,ctx};
+  return {SETS,ctx,hush(){if(opening)opening.gain.setTargetAtTime(0,ctx().currentTime,.03);opening=null}};
 })();
 
 // Word Link generator core (shared by page and node test)
@@ -1302,10 +1307,13 @@ $("homeBtn").onclick=()=>{if(!party)tap(showHome)()};$("hDaily").onclick=()=>{co
 showHome();
 // the opening animation, once per launch
 (function(){const h=$("home"),img=h.querySelector(".wtop img"),SP=NATIVE&&Capacitor.Plugins&&Capacitor.Plugins.SplashScreen;let an=null,over=false;
-  const end=()=>{if(over)return;over=true;h.classList.remove("in","hold");if(an)an.cancel();img.style.transformOrigin="";h.removeEventListener("pointerdown",end,true)};
+  const end=()=>{if(over)return;over=true;h.classList.remove("in","hold");if(an)an.cancel();img.style.transformOrigin="";h.removeEventListener("pointerdown",skip,true)},skip=()=>{end();SFX.hush()};
   const hideSplash=()=>{if(SP)try{Promise.resolve(SP.hide({fadeOutDuration:0})).catch(()=>{})}catch(e){}};
   if(location.hash==="#play"||matchMedia("(prefers-reduced-motion:reduce)").matches||!img.animate){end();return hideSplash()}
-  h.addEventListener("pointerdown",end,true); // a tap skips it
+  h.addEventListener("pointerdown",skip,true); // a tap skips it
+  // browsers hold all sound back until the first tap: then the opening stays silent instead of playing late. The app may play straight away
+  let au=null;if(settings.sound)try{au=SFX.ctx()}catch(e){}
+  const chime=()=>{if(!au)return;const t=performance.now(),go=()=>{const late=(performance.now()-t)/1000;if(!over&&au.state==="running"&&late<.5)sfx("home",late)};au.state==="running"?go():au.addEventListener("statechange",go,{once:true})};
   const ready=Promise.all([img.decode?img.decode().catch(()=>{}):0,document.fonts?document.fonts.ready:0]);
   Promise.race([ready,new Promise(r=>setTimeout(r,800))]).then(()=>{if(over)return hideSplash();
     // the loading screen is a 2732px square filling the screen, with the L 500px wide in the middle
@@ -1314,7 +1322,7 @@ showHome();
     const dx=X*Math.cos(a)-Y*Math.sin(a),dy=X*Math.sin(a)+Y*Math.cos(a),at=(f,sq="")=>`translate(${dx*f}px,${dy*f}px) rotate(${6*f}deg) scale(${1+(k-1)*f})${sq}`;
     an=img.animate([{transform:at(1),easing:"ease-out"},{transform:at(1," scale(1.06,.94)"),offset:.2,easing:"cubic-bezier(.45,0,.25,1)"},{transform:at(-.06," scale(.98,1.03)"),offset:.78,easing:"ease-in-out"},{transform:at(0)}],{duration:760,fill:"both"});
     an.pause();img.style.visibility="visible";
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{hideSplash();setTimeout(()=>{img.style.visibility="";if(over)return;h.classList.remove("hold");an.play();setTimeout(end,1650)},60)}))})})();
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{hideSplash();setTimeout(()=>{img.style.visibility="";if(over)return;h.classList.remove("hold");an.play();chime();setTimeout(end,1650)},60)}))})})();
 if(location.hash==="#play")$("hPlay").click(); // tests and direct links skip the home screen
 </script>
 </body>
