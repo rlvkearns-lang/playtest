@@ -206,6 +206,11 @@ h1{transform:none;text-shadow:none}
 .btns button.round,#hint.round{flex:none;width:62px;height:62px;min-height:0;padding:0;border-radius:50%;background:#fff;color:#3a2a5c;box-shadow:0 3px 10px #5a3a2a22;position:relative}
 .btns button.round svg{width:28px;height:28px;margin:0;display:block}
 #hint.round svg{color:#e8a400}
+/* a nudge when someone looks stuck: the bulb hops and lights up */
+#hint.stuck{animation:hintglow 1.8s ease-in-out}#hint.stuck svg{animation:hinthop 1.8s ease-in-out;fill:#ffd42e}
+@keyframes hintglow{0%,100%{box-shadow:0 3px 10px #5a3a2a22}25%,75%{box-shadow:0 0 0 7px #ffd42e59,0 0 26px 8px #ffc400a6}}
+@keyframes hinthop{0%,30%,60%,100%{transform:none}12%{transform:translateY(-9px) rotate(-9deg)}42%{transform:translateY(-6px) rotate(8deg)}70%{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){#hint.stuck svg{animation:none}}
 #skip.armed{background:#ffe3d6;color:#d2452a}
 .badge{position:absolute;top:-6px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#e8453c;color:#fff;font-size:14px;line-height:24px;font-weight:700;box-shadow:0 0 0 2px #fff}
 @media(max-height:620px){.btns button.round,#hint.round{width:50px;height:50px}.btns button.round svg{width:23px;height:23px}}
@@ -257,11 +262,12 @@ h1{transform:none;text-shadow:none}
 /* the links draw themselves in, one row after the other */
 .win.intro .ex:not(.undo) i{transform-origin:0 50%;animation:exline .4s calc(.35s + var(--row,0)*.7s) ease-out backwards}.win.intro .ex:not(.undo) b{animation:expop .35s calc(.6s + var(--row,0)*.7s) cubic-bezier(.3,1.6,.5,1) backwards}
 @keyframes expop{from{transform:translate(-50%,-50%) scale(0)}}@keyframes exline{from{transform:scaleX(0)}}
-.kinds{display:grid;gap:14px;margin:0 0 22px}.kinds .ex{margin:6px 0 0}.kinds>div{animation:kindin .35s calc(.25s + var(--row)*1.15s) cubic-bezier(.3,1.5,.5,1) backwards}
+.kinds{display:grid;gap:14px;margin:0 0 22px}.kinds .ex{margin:6px 0 0}.kinds>div{animation:kindin .35s calc(.25s + var(--row)*var(--st,1.15s)) cubic-bezier(.3,1.5,.5,1) backwards}
 .nm{display:inline-flex;align-items:center;gap:6px;font:600 17px/1.3 Fredoka,system-ui,sans-serif;color:var(--ink);background:#fff;border-radius:15px;padding:5px 12px 5px 7px;white-space:nowrap}
 .nm b{min-width:24px;height:24px;box-sizing:border-box;display:grid;place-items:center;border-radius:7px;background:#dc3e22;color:#fff;font-size:16px}
 .nm.fly{position:fixed;z-index:39;margin:0;pointer-events:none;transform-origin:0 0;box-shadow:0 6px 18px #2d1f5540}.type.landed{animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
-.win.intro .kinds .ex:not(.undo) i{animation-delay:calc(.65s + var(--row)*1.15s)}.win.intro .kinds .ex:not(.undo) b{animation-delay:calc(.95s + var(--row)*1.15s)}
+.win.intro .kinds .ex:not(.undo) i{animation-delay:calc(.65s + var(--row)*var(--st,1.15s))}.win.intro .kinds .ex:not(.undo) b{animation-delay:calc(.95s + var(--row)*var(--st,1.15s))}
+.kinds.many{--st:.8s;gap:9px}.kinds.many .ex{margin-top:3px}.kinds.many .ex span{font-size:16px;padding:7px 11px;border-radius:11px;box-shadow:0 3px 0 #d8cdbb}.kinds.many .nm{font-size:14px;padding:3px 10px 3px 5px}.kinds.many .nm b{min-width:20px;height:20px;font-size:13px}.kinds.many .ex b{width:24px;height:24px;border-width:3px;font-size:13px}
 @keyframes kindin{from{opacity:0;transform:translateY(14px) scale(.9)}}
 /* taking a link back: a finger taps the line and it goes, over and over */
 .ex.undo{margin-bottom:44px}.ex.undo i{width:72px;animation:exgone 3.2s linear infinite}.ex.undo .hand{position:absolute;z-index:3;left:50%;top:50%;width:46px;height:56px;margin:0 0 0 -17px;animation:extap 3.2s ease-in-out infinite}.ex.undo{position:relative}
@@ -652,7 +658,7 @@ function backUp(now){if(!keepOn)return;clearTimeout(keepT);if(!now){keepT=setTim
   if(!Keep||v){upgrade();if(Keep){keepOn=true;backUp()}return}
   // no save here: a new player, or the phone cleared it. The copy is only written over once we know which
   Promise.resolve().then(()=>Keep.get({key:"save"})).then(x=>{const all=x&&x.value?JSON.parse(x.value):null;
-    if(all&&all.wl2_save&&localStorage.getItem("wl2_level")==null){for(const k in all)localStorage.setItem(k,all[k]);location.reload();return}
+    if(all&&all.wl2_save&&localStorage.getItem("wl2_level")==null){localStorage.removeItem("wl2_taught");for(const k in all)localStorage.setItem(k,all[k]);location.reload();return}
     upgrade();keepOn=true;backUp()}).catch(()=>{})})();
 document.addEventListener("visibilitychange",()=>{if(document.hidden)backUp(true)});
 let fx,level=store.get("level",1),hints=store.get("hints",3),L,links,drag=null,wordAt,rockSet,cellEls,svg;
@@ -771,6 +777,13 @@ function newThings(lv){// what this level introduces compared with all earlier l
   if(lv>LEVELS.length)return[];const seen=new Set();let chains=false,triple=false;const has3=L=>L.words.some(w=>w.need>2);
   for(let k=0;k<lv-1;k++){if(has3(LEVELS[k]))triple=true;[...LEVELS[k].types].forEach(t=>seen.add(t));if(LEVELS[k].chains)chains=true}
   const cur=LEVELS[lv-1],out=[...cur.types].filter(t=>!seen.has(t)).map(t=>({t}));if(cur.chains&&!chains)out.push({chain:true});if(has3(cur)&&!triple)out.push({triple:true});return out}
+// what the player has been shown so far: link kinds (C O S P), "chain" (two dots) and "triple" (three dots). By kind, not by level, so skipping past a lesson only moves it to the next board that needs it
+const thing=x=>x.t||(x.chain?"chain":"triple");
+let taught=store.get("taught",null);if(!taught){taught=[];for(let k=1;k<=Math.min(level,LEVELS.length);k++)if(k<level||store.get("intro"+k,false))newThings(k).forEach(x=>taught.push(thing(x)));if(store.get("intro3",false))taught.push("triple");store.set("taught",taught)}
+function lessons(){const out=[],kinds=[...L.types].filter(t=>!taught.includes(t));if(kinds.length)out.push(kinds.map(t=>({t})));
+  if(L.chains&&!taught.includes("chain"))out.push([{chain:true}]);if(L.words.some(w=>w.need>2)&&!taught.includes("triple"))out.push([{triple:true}]);
+  if(!out.length&&!mode&&level>1&&!store.get("introUndo",false))out.push([{undo:true}]);return out}
+function teach(then){const next=()=>{const c=lessons()[0];if(!c||c[0].undo&&taughtNow)return then();taughtNow=true;if(c[0].undo)store.set("introUndo",true);else{taught.push(...c.map(thing));store.set("taught",taught)}intro(c,next)};let taughtNow=false;next()}
 function build(){
   if(!mode&&allDone()){built=false;return showHome()} // every level beaten: wait at home for the next update
   document.querySelector('[data-reward]')?.remove();
@@ -795,11 +808,8 @@ function build(){
   fx=document.createElementNS("http://www.w3.org/2000/svg","svg");fx.setAttribute("class","fx");fx.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);fx.setAttribute("preserveAspectRatio","none");g.appendChild(fx);
   $("lvl").textContent=mode?dayName(mode,dayRun.no):"Level "+level;$("msg").textContent="";fit();render();
   // a level that teaches something shows that card first, then its Hard, Expert or Monster card
-  if(mode){const three=L.words.some(w=>w.need>2)&&level<=40&&!store.get("intro40",false)&&!store.get("intro3",false),go=()=>{if(mode==="boss"&&store.get("warnBoss",null)!==dayRun.no){store.set("warnBoss",dayRun.no);warn("expert")}};
-    if(three){store.set("intro3",true);intro([{triple:true}],go)}else go();return}
-  const nt=newThings(level);if(level>1&&!nt.length&&!store.get("introUndo",false)){store.set("introUndo",true);nt.push({undo:true})}
-  const warnNext=()=>{if((L.kind==="hard"||L.kind==="expert")&&!store.get("warn"+level,false)){store.set("warn"+level,true);warn(L.kind)}};
-  if(nt.length&&(nt[0].undo||!store.get("intro"+level,false))){store.set("intro"+level,true);intro(nt,warnNext)}else warnNext()
+  teach(()=>{if(mode){if(mode==="boss"&&store.get("warnBoss",null)!==dayRun.no){store.set("warnBoss",dayRun.no);warn("expert")}}
+    else if((L.kind==="hard"||L.kind==="expert")&&!store.get("warn"+level,false)){store.set("warn"+level,true);warn(L.kind)}})
 }
 function stageUI(){if(mode){const d=new Date((dayRun.no*(mode==="boss"?7:1)+(mode==="boss"?5:0)+DAY0)*864e5);
     $("league").textContent=mode==="boss"?"Weekend":d.toLocaleDateString("en",{timeZone:"UTC",month:"short",day:"numeric"});$("league").style.background=mode==="boss"?"#6b3fc4":"#1f8a56";$("pipsbar").innerHTML="";
@@ -830,11 +840,11 @@ function intro(things,then){const w=document.createElement("div");w.className="w
   // a new kind on a board that also has kinds already learned: show them together, so nobody thinks the new one is the only rule
   const NUM=["","","both","all three","all four"];
   const undo=()=>`<h2>Tap a line to undo it</h2><div class="ex undo" style="--c:#ff7a3d"><span>RAIN</span><i></i><span>BOW</span><svg class="hand" viewBox="0 0 46 56" aria-hidden="true"><path d="M12 8a5.5 5.5 0 0 1 11 0v17l12 2.500q7 1.500 6 9l-1.500 9q-1.500 8-9.500 8H20q-5 0-8-4L3.500 38q-2.500-4 1-6t7.500 2z" fill="#fff" stroke="#2d1f55" stroke-width="3.500" stroke-linejoin="round"/></svg></div>`;
-  const part=x=>{if(x.triple)return tri();if(x.undo)return undo();const old=x.t?[...L.types].filter(t=>!things.some(y=>y.t===t)):[];
-    if(old.length)return `<h2>This board has ${NUM[old.length+1]}</h2><div class="kinds">`+[...old,x.t].map((k,n)=>`<div style="--row:${n};"><span class="nm k${k}" data-k="${k}"><b>${TYPES[k].sym}</b><span>${TYPES[k].name}</span></span>${ex(k,n)}</div>`).join("")+`</div>`;
+  const part=x=>{if(x.triple)return tri();if(x.undo)return undo();const old=x.t?[...L.types].filter(t=>!things.some(y=>y.t===t)):[],all=[...old,...things.map(y=>y.t)];if(x.t&&x!==things[0])return "";
+    if(all.length>1)return `<h2>This board has ${NUM[all.length]}</h2><div class="kinds${all.length>2?" many":""}">`+all.map((k,n)=>`<div style="--row:${n};"><span class="nm k${k}" data-k="${k}"><b>${TYPES[k].sym}</b><span>${TYPES[k].name}</span></span>${ex(k,n)}</div>`).join("")+`</div>`;
     const k=x.chain?"chain":x.t;return `<h2>${CARD[k][0]}</h2>`+ex(k,0)};
   w.innerHTML=`<div>${things.map(part).join("")}<button class="main" id="ok" disabled>Got it</button></div>`;
-  document.body.appendChild(w);$("ok").onclick=()=>{flyUp(w);then()};setTimeout(()=>{const b=w.querySelector("#ok");if(b)b.disabled=false},things.some(x=>x.undo)?2500:Math.max(1500,w.querySelectorAll(".kinds>div").length*1150+300))} // grey until the animation has played
+  document.body.appendChild(w);$("ok").onclick=()=>{flyUp(w);then()};setTimeout(()=>{const b=w.querySelector("#ok");if(b)b.disabled=false},things.some(x=>x.undo)?2500:Math.max(1500,w.querySelectorAll(".kinds>div").length*(w.querySelector(".many")?800:1150)+300))} // grey until the animation has played
 // keep the whole board and the buttons under it on screen without scrolling
 function fit(){
   if(!L || !cellEls?.length)return;
@@ -1113,7 +1123,9 @@ $("skip").onclick=()=>{
   if(!skipArmed){$("msg").textContent="Tap again to skip (1 hint)";$("skip").classList.add("armed");skipArmed=setTimeout(()=>{skipArmed=null;$("skip").classList.remove("armed");$("msg").textContent=""},3000);return}
   disarmSkip();
   if(!freeHints())hints--;store.set("hints",hints);showHints();logE("skip");
-  session.end("skip");record("skipped");level++;store.set("level",level);build()};
+  session.end("skip");record("skipped");level++;store.set("level",level);
+  if(TESTING()){const n=newThings(level).map(thing);taught=taught.filter(t=>!n.includes(t))} // while testing, show the card again
+  build()};
 // What the next hint should do. A wrong link goes first. Then, if the lines drawn so far leave no room for the rest, the one in the way.
 // Otherwise it points out a link that still fits, with a route that leaves room for the others
 const pairKey=(x,y)=>[x,y].sort().join("|"),linkKey=l=>pairKey(W(l.a).w,W(l.b).w);
@@ -1131,7 +1143,15 @@ function planHint(told){const solKey=new Set(L.sol.map(([x,y])=>pairKey(x,y))),b
   return {way,why:"way:"+linkKey(links[way])}}
 function shortest([a,b],taken,words){const at=w=>{const x=L.words.find(o=>o.w===w);return [x.r,x.c]},end=key(...at(b)),from=new Map([[key(...at(a)),null]]),q=[at(a)];
   while(q.length){const c=q.shift();for(const [dr,dc] of [[0,1],[1,0],[0,-1],[-1,0]]){const x=[c[0]+dr,c[1]+dc],k=key(...x);if(x[0]<0||x[1]<0||x[0]>=L.n||x[1]>=L.n||from.has(k)||rockSet.has(k)||taken.has(k)||words.has(k)&&k!==end)continue;from.set(k,c);if(k===end){const out=[x];let y=c;while(y){out.unshift(y);y=from.get(key(...y))}return out}q.push(x)}}return null}
+// stuck: 30 seconds on the board without a new link, or 3 wrong ones in a row. The bulb nudges then, and every 12 seconds until something links
+const STUCK_S=30,STUCK_WRONG=3,NUDGE_S=12;let idle={s:0,b:"",n:0,w:0,next:0};
+setInterval(()=>{if(!L||!cur||document.hidden||party||$("winbox")||!$("home").classList.contains("gone"))return;
+  if(idle.b!==cur.b||links.length>idle.n)idle={s:0,b:cur.b,n:links.length,w:cur.wrong,next:0};idle.n=links.length;idle.s++;
+  if((idle.s<STUCK_S&&cur.wrong-idle.w<STUCK_WRONG)||idle.s<idle.next||drag||hints<1&&!freeHints())return;
+  idle.next=idle.s+NUDGE_S;const h=$("hint");h.classList.remove("stuck");void h.offsetWidth;h.classList.add("stuck")},1000);
+$("hint").addEventListener("animationend",e=>{if(e.animationName==="hintglow")$("hint").classList.remove("stuck")});
 $("hint").onclick=()=>{
+  idle={s:0,b:cur&&cur.b,n:links.length,w:cur?cur.wrong:0,next:0};
   // a hint already paid for on this board is free to see again, even with none left
   const id=boardId(L),had=store.get(slot("hinted"),null),told=had&&had.b===id?had.k:[],h=planHint(told);if(!h)return;const what=h.show?pairKey(...h.show.pair):h.why;
   if(!told.includes(what)){
@@ -1163,7 +1183,7 @@ async function sendResults(btn){const text=resultsText();
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied! Paste it in a message"}catch(e){prompt("Copy this and send it:",text)}}
 // jump to any level while testing: in the app until ADCFG.live is true, in a browser only with #test on the address
 const testRow=()=>TESTING()?`<form class="row" id="sJump"><label class="free">∞ hints<input type="checkbox" class="sw" id="sFree"${freeHints()?" checked":""}></label><span class="jump">Level<input id="sLevel" type="number" inputmode="numeric" min="1" max="${LEVELS.length}" value="${level}" aria-label="Go to level"><button>Go</button></span></form>`:"";
-function jumpTo(n){level=Math.min(LEVELS.length,Math.max(1,Math.round(n)||level));store.set("level",level);["warn","intro"].forEach(k=>store.set(k+level,false));if(level===2)store.set("introUndo",false);
+function jumpTo(n){level=Math.min(LEVELS.length,Math.max(1,Math.round(n)||level));store.set("level",level);store.set("warn"+level,false);taught=level>1?["C"]:[];store.set("taught",taught);if(level===2)store.set("introUndo",false);
   $("winbox")?.remove();$("home").classList.add("gone");leaveDay();built=true;build()}
 function openSettings(){
   const w=document.createElement("div");w.className="win settings";w.id="winbox";
