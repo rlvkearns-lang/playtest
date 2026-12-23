@@ -185,7 +185,10 @@ h1{font-size:clamp(21px,7vw,33px);transform:rotate(-3deg);text-shadow:0 2px whit
 .types .type{background:#fff9ed;border-radius:13px;box-shadow:0 2px #b2473026}
 .types .type b{background:#dc3e22;color:white}.types .kO b,.nm.kO b{background:#006fc4}.types .kS b,.nm.kS b{background:#007957}.types .kP b,.nm.kP b{background:#8543c8}
 #boardBox{border-radius:20px;box-shadow:0 5px #291652,0 11px 18px #6f285133,inset 0 2px #fff4}
-.cell{border-radius:21%;box-shadow:inset 0 2px 3px #1c094633}.word{box-shadow:inset 0 -3px #d8b9a4,0 2px #281655,inset 0 2px white}.word.linked{box-shadow:inset 0 -3px #d8b9a4,inset 0 2px white}.word.done{box-shadow:inset 0 -3px #0002}/* no dark edge under a tile a line can come out of */
+.cell{border-radius:21%;box-shadow:inset 0 2px 3px #1c094633}.word{box-shadow:inset 0 -3px #d8b9a4,0 2px #281655,inset 0 2px white}.word.linked{box-shadow:inset 0 -3px #d8b9a4,inset 0 2px white}.word.done{box-shadow:inset 0 -3px #0002}
+/* gold is the one light line colour: dark words on it, and outlined ones where a tile is half gold */
+.word.done.gold,.chip.gold{color:#322057!important;text-shadow:none}.word.done.parted .t{-webkit-text-stroke:3px #322057;paint-order:stroke fill;text-shadow:none}
+/* no dark edge under a tile a line can come out of */
 .btns button,.win button.main{border-radius:16px;background:#fff9ed}
 #hint,.win button.main{background:#ffda43;color:#362053}
 .btns button:active{transform:translateY(2px)}
@@ -656,7 +659,7 @@ let mode="",dayRun=null;
 const session=Object.fromEntries(["choose","end","log","action","hint"].map(k=>[k,(...a)=>mode?undefined:session0[k](...a)]));session.offer=(...a)=>session0.offer(...a);
 const slot=k=>mode?k+"_"+mode:k; // the daily and the monster keep their own unfinished lines and paid hints
 // line colours: deep enough for white words, light enough to stand out on the purple board
-const COLORS=["#cf4a26","#1573ab","#9a4fd0","#1f8250","#cc3570","#a06500","#0a8088","#4d6be0"],BRIGHT=["#ff7a3d","#3aa8e8","#9b5de5","#2fae5a","#e8457c","#f2a705","#14a3a3","#7a5af8"];
+const COLORS=["#cf4a26","#1573ab","#9a4fd0","#1f8250","#cc3570","#f5b400","#0a8088","#4d6be0"],GOLD="#f5b400",BRIGHT=["#ff7a3d","#3aa8e8","#9b5de5","#2fae5a","#e8457c","#f2a705","#14a3a3","#7a5af8"];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("wl2_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("wl2_"+k,JSON.stringify(v))}catch(e){}backUp()}};
 // In the app, a second copy of everything lives in the phone's own app storage, because phones may clear a web page's storage when space runs low.
@@ -807,7 +810,7 @@ function build(){
   L=mode?dayBoard(mode,dayRun.no):levelData(selected);cur.b=boardId(L);solved=null;if(!mode){if(parked&&parked.lv===level&&parked.b===cur.b){cur.t0-=parked.ms;cur.wrong=parked.wrong;cur.hints=parked.hints}parked=null}logE("start");if(NATIVE&&!mode&&!noAds&&level>=AD_FROM)ADS.start();
   stageUI();
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
-  const kept=store.get(slot("lines"),null);links=kept&&kept.b===cur.b?kept.l:[];drag=null;streak=0;
+  const kept=store.get(slot("lines"),null);links=kept&&kept.b===cur.b?kept.l:[];links.forEach(l=>{if(l.color==="#a06500")l.color=GOLD});drag=null;streak=0;
   $("typesHead").innerHTML=L.types.length>1?`<em>${L.types.length} kinds</em> of link:`:"Link type:";
   $("types").innerHTML=[...L.types].map(t=>`<div class="type k${t}"><b>${TYPES[t].sym}</b><div>${TYPES[t].name}<span>${TYPES[t].ex}</span></div></div>`).join("")+
     (L.chains?`<div class="type"><b>●●</b><div>${L.monster?"Dots = links needed":"Needs 2 links"}<span>SUN→LIGHT→HOUSE</span></div></div>`:"");
@@ -879,15 +882,15 @@ function render(){
   svg.innerHTML="";links.forEach(l=>line(l.cells,l.color));
   links.forEach(l=>{const m=l.cells[Math.floor(l.cells.length/2)],[x,y]=pt(m);const NS="http://www.w3.org/2000/svg";
     const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",".2");c.setAttribute("fill","#fff");c.setAttribute("stroke",l.color);c.setAttribute("stroke-width",".06");svg.appendChild(c);
-    const t=document.createElementNS(NS,"text");t.setAttribute("x",x);t.setAttribute("y",+y+.09);t.setAttribute("text-anchor","middle");t.setAttribute("font-size",".26");t.setAttribute("font-weight","700");t.setAttribute("fill",l.color);t.textContent=TYPES[l.t].sym;svg.appendChild(t)});
+    const t=document.createElementNS(NS,"text");t.setAttribute("x",x);t.setAttribute("y",+y+.09);t.setAttribute("text-anchor","middle");t.setAttribute("font-size",".26");t.setAttribute("font-weight","700");t.setAttribute("fill",l.color===GOLD?"#322057":l.color);t.textContent=TYPES[l.t].sym;svg.appendChild(t)});
   showBig();if(drag)line(drag.cells,drag.color).setAttribute("opacity",".85");
   L.words.forEach((w,i)=>{const d=el(w.r,w.c),mine=links.filter(l=>l.a===i||l.b===i),done=mine.length>=w.need;
-    d.classList.toggle("done",done);d.classList.toggle("linked",mine.length>0||!!drag&&drag.a===i);const bg=!done?"":mine.length===1?mine[0].color:mine.length===2?`linear-gradient(135deg,${mine[0].color} 50%,${mine[1].color} 50%)`:`linear-gradient(135deg,${mine[0].color} 36%,${mine[1].color} 36% 64%,${mine[2].color} 64%)`;
+    d.classList.toggle("done",done);const gold=mine.filter(l=>l.color===GOLD).length;d.classList.toggle("gold",done&&gold===mine.length);d.classList.toggle("parted",done&&gold>0&&gold<mine.length);d.classList.toggle("linked",mine.length>0||!!drag&&drag.a===i);const bg=!done?"":mine.length===1?mine[0].color:mine.length===2?`linear-gradient(135deg,${mine[0].color} 50%,${mine[1].color} 50%)`:`linear-gradient(135deg,${mine[0].color} 36%,${mine[1].color} 36% 64%,${mine[2].color} 64%)`;
     if(bg)d.style.setProperty("background",bg,"important");else d.style.removeProperty("background");
     d.classList.toggle("active",!!drag&&(drag.a===i||drag.target===i));
     const pipHTML=L.chains?Array.from({length:w.need},(_,k)=>`<i style="${mine[k]?`background:${mine[k].color}`:""}"></i>`).join(""):"";
     const pipsEl=d.querySelector(".pips");if(pipsEl.innerHTML!==pipHTML)pipsEl.innerHTML=pipHTML});
-  const chips=links.map(l=>`<span class="chip" style="background:${l.color}">${TYPES[l.t].name}: ${l.label}</span>`).join("");
+  const chips=links.map(l=>`<span class="chip${l.color===GOLD?" gold":""}" style="background:${l.color}">${TYPES[l.t].name}: ${l.label}</span>`).join("");
   // only a new link's label pops in, and the list slides along to show it
   const F=$("found");if(F.dataset.k!==chips){const had=new Set([...F.children].map(c=>c.textContent));F.dataset.k=chips;F.innerHTML=chips;
     const fresh=[...F.children].filter(c=>!had.has(c.textContent));fresh.forEach(c=>c.classList.add("new"));if(fresh.length)F.scrollLeft=F.scrollWidth}
@@ -966,7 +969,7 @@ function linkJuice(l){bump(l.a);bump(l.b,60);pulseAlong(l.cells);const c=l.cells
     d.classList.remove("wave");void d.offsetWidth;d.style.animationDelay=(dist*45)+"ms";d.classList.add("wave");d.addEventListener("animationend",()=>{d.classList.remove("wave");d.style.animationDelay=""},{once:true})});
   if(streak>=3){const sh=document.createElement("div");sh.className="shine";bx.appendChild(sh);setTimeout(()=>sh.remove(),800)}
   // the word you made pops up over the board
-  bx.querySelectorAll(".made").forEach(x=>x.remove());const e=document.createElement("div");e.className="made";e.textContent=l.label;e.style.setProperty("--c",l.color);bx.appendChild(e);setTimeout(()=>e.remove(),1000);
+  bx.querySelectorAll(".made").forEach(x=>x.remove());const e=document.createElement("div");e.className="made";e.textContent=l.label;e.style.setProperty("--c",l.color);if(l.color===GOLD)e.style.color="#322057";bx.appendChild(e);setTimeout(()=>e.remove(),1000);
   buzz(streak>=4?[18,30,18,30,30]:streak>=2?[15,30,25]:20)}
 let streak=0;
 function confetti(){const box=document.createElement("div");box.className="confetti";
