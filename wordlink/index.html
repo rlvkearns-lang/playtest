@@ -45,7 +45,6 @@ svg.paths .snap{stroke-width:.34;stroke-dasharray:.5 0 .5 1;animation:snap .9s l
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 svg.paths{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
 svg.paths polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
-.ghost{stroke:#fff;stroke-dasharray:.12 .18;opacity:.85}
 .found{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;justify-content:center}
 .chip{border-radius:999px;padding:4px 12px;color:#fff;font-weight:600}.chip.new{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{from{transform:scale(.3)}to{transform:none}}
@@ -212,11 +211,10 @@ h1{transform:none;text-shadow:none}
 .btns button.round svg{width:28px;height:28px;margin:0;display:block}
 #hint.round svg{color:#e8a400}
 /* a nudge when someone looks stuck: the bulb hops and lights up */
-#hint.stuck{animation:hintglow 1.8s ease-in-out}#hint.stuck svg{animation:hinthop 1.8s ease-in-out;fill:#ffd42e}
+#hint.stuck,#draw.stuck{animation:hintglow 1.8s ease-in-out}#hint.stuck svg,#draw.stuck svg{animation:hinthop 1.8s ease-in-out}#hint.stuck svg{fill:#ffd42e}
 @keyframes hintglow{0%,100%{box-shadow:0 3px 10px #5a3a2a22}25%,75%{box-shadow:0 0 0 7px #ffd42e59,0 0 26px 8px #ffc400a6}}
 @keyframes hinthop{0%,30%,60%,100%{transform:none}12%{transform:translateY(-9px) rotate(-9deg)}42%{transform:translateY(-6px) rotate(8deg)}70%{transform:translateY(-2px)}}
-@media(prefers-reduced-motion:reduce){#hint.stuck svg{animation:none}}
-#skip.armed{background:#ffe3d6;color:#d2452a}
+@media(prefers-reduced-motion:reduce){#hint.stuck svg,#draw.stuck svg{animation:none}}
 .badge{position:absolute;top:-6px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#e8453c;color:#fff;font-size:14px;line-height:24px;font-weight:700;box-shadow:0 0 0 2px #fff}
 @media(max-height:620px){.btns button.round,#hint.round{width:50px;height:50px}.btns button.round svg{width:23px;height:23px}}
 /* link juice: board lights up, ripple, the word you made */
@@ -260,7 +258,7 @@ h1{transform:none;text-shadow:none}
 /* every button on the board screen and the home screen shares one look: white with a soft shadow */
 .lvl,.gear,.btns button.round,#hint.round,.htop .hpill{background:#fff;box-shadow:0 3px 10px #5a3a2a22}
 /* the hint button is a lighter shade of the board: its square colour with a little white over it. Every board in THEMES is dark, so a bright bulb shows on all of them */
-#stMore{background:none;box-shadow:none;padding:12px 4px 0;font-size:14px;font-weight:500;text-decoration:underline}#hint.round{background:linear-gradient(#ffffff1c,#ffffff1c),var(--cell)}#hint.round svg{color:#ffd43b}
+#stMore{background:none;box-shadow:none;padding:12px 4px 0;font-size:14px;font-weight:500;text-decoration:underline}#hint.round,.btns #draw.round{background:linear-gradient(#ffffff1c,#ffffff1c),var(--cell)}#hint.round svg,#draw.round svg{color:#ffd43b}#draw.armed.round{background:#ffd43b}#draw.armed.round svg{color:#362053}
 .lvl{min-height:39px;box-sizing:border-box;display:grid;place-items:center;padding:0 13px}
 /* pop-ups for a new kind of link: one short line and a picture of it */
 .win.intro h2{margin:6px 0 20px;font-size:30px;line-height:1.2;transform:none;text-wrap:balance}
@@ -383,7 +381,7 @@ h1{transform:none;text-shadow:none}
   <div class="btns">
     <button id="hint" class="round" aria-label="Hint"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M9 18H15M10 21H14M9 15C9 13 5 12 5 8A7 7 0 1 1 19 8C19 12 15 13 15 15Z"/></svg><span class="badge" id="hc">3</span></button>
     <button id="reset" class="round" aria-label="Reset"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M4 4V10H10M4 10A8 8 0 1 1 5 17"/></svg></button>
-    <button id="skip" class="round" aria-label="Skip level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" aria-hidden="true"><path d="M5 5L13 12L5 19ZM14 5L22 12L14 19Z"/></svg></button>
+    <button id="draw" class="round" aria-label="Draw a link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><rect x="2.5" y="13" width="8.5" height="8.5" rx="2.4"/><rect x="13" y="2.5" width="8.5" height="8.5" rx="2.4"/><path d="M6.75 13V9.2A2.45 2.45 0 0 1 9.2 6.75H13"/></svg><span class="badge" id="dc">2</span></button>
   </div>
 </main>
 <div id="home" class="in hold">
@@ -696,7 +694,7 @@ function buzz(p){if(!settings.vibe)return;const H=NATIVE&&Capacitor.Plugins&&Cap
   if(navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
 // what each level took, for "Send my results": time, wrong links, hints, and how it ended
 const stats=store.get("stats",{});let cur=null;
-// event log: the same kind of events an app's analytics would collect (opens, levels, wrong links, hints, skips, ads)
+// event log: the same kind of events an app's analytics would collect (opens, levels, wrong links, hints, drawn links, ads)
 const events=store.get("events",[]);
 // a short id for a board, the same wherever it sits in the level order
 function boardId(B){let h=2166136261;for(const c of B.n+":"+B.words.map(w=>w.w+w.r+w.c).join(","))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(36).slice(0,6)}
@@ -718,9 +716,9 @@ const STATS=(()=>{const P=n=>NATIVE&&Capacitor.Plugins?Capacitor.Plugins[n]:null
   return {begin,allowed,has:()=>!!fb(),mustAsk:()=>!!fb()&&ok===null&&europe&&!mode&&level>=3,
     set(v){ok=v;store.set("stats_ok",v);if(v)return begin();on=false;waiting=[];try{Promise.resolve(fb().setEnabled({enabled:false})).catch(()=>{});Promise.resolve(fb().resetAnalyticsData()).catch(()=>{})}catch(e){}},
     start(){const k=(mode||"")+cur.b;if(k===run.k){run.r++;return keep()}run={k,w:0,h:0,r:0};keep();send("level_start",{kind:L.kind||"normal"})},
-    done(seconds){send("level_complete",{kind:L.kind||"normal",seconds,mistakes:run.w,hints:run.h,returns:run.r})},
-    day(no,seconds,hints){send(mode==="boss"?"monster_complete":"daily_complete",{number:no,seconds,mistakes:run.w,hints})},
-    skip(){send("level_skip",{kind:L.kind||"normal",mistakes:run.w,hints:run.h})},
+    done(seconds){send("level_complete",{kind:L.kind||"normal",seconds,mistakes:run.w,hints:run.h,drawn:run.d||0,returns:run.r})},
+    day(no,seconds){send(mode==="boss"?"monster_complete":"daily_complete",{number:no,seconds,mistakes:run.w,hints:run.h,drawn:run.d||0})},
+    draw(){run.d=(run.d||0)+1;keep();send("link_drawn",{links_left:draws})},
     wrong(a,b,other){run.w++;keep();send("wrong_pair",{pair:[a,b].sort().join(" "),known:other?1:0})},
     hint(){run.h++;keep();send("hint_used",{hints_left:hints})},ad(where){send("ad_watched",{where})},bought(){send("remove_ads_bought",{})}}})();
 function askStats(then){const w=document.createElement("div");w.className="win intro";w.id="winbox";
@@ -756,9 +754,11 @@ function applyTheme(){const t=THEMES[settings.theme]||THEMES[0],r=document.docum
   r.setProperty("--board",t[1]);r.setProperty("--cell",t[2]);r.setProperty("--cell2",t[3]);document.body.style.background=t[4];r.setProperty("--page",t[4]);document.body.style.color=settings.theme?"var(--ink)":""}
 if(!(settings.theme>=0&&themeUnlocked(settings.theme)))settings.theme=0;applyTheme();
 function TESTING(){return !ADCFG.live&&(NATIVE||!!window.LINK_TEST||location.hash==="#test")} // LINK_TEST: set only in the private copy
-// unlimited hints and skips while testing, unless switched off in Settings (needed to test the hint ad)
+// unlimited hints and drawn links while testing, unless switched off in Settings (needed to test the hint ad)
 function freeHints(){return TESTING()&&settings.free!==false}
-function showHints(){$("hc").textContent=$("hHints").textContent=freeHints()?"∞":hints}
+let draws=store.get("draws",2); // drawn links: their own count, 2 to start, +1 for every Expert, Monster and weekend monster
+function showHints(){$("hc").textContent=$("hHints").textContent=freeHints()?"∞":hints;$("dc").textContent=freeHints()?"∞":draws}
+function addDraws(n){draws+=n;store.set("draws",draws);showHints()}
 // hints: one for every HINT_EVERY levels won
 const HINT_EVERY=5;let wins=store.get("wins",0);
 const deg=i=>links.filter(l=>l.a===i||l.b===i).length;
@@ -793,7 +793,7 @@ function leaveDay(){dayTick();mode="";dayRun=null;cur=null}
 // saved the moment the last link lands, so closing the app during the confetti loses nothing
 function daySolved(){dayTick();dayRun.over=true;const {m,no,t,h}=dayRun,s=dayStore(m);if(s.done[no])return;
   s.done[no]=[t,h];store.set("day_"+m,s);if(m==="daily"){s.best=Math.max(s.best,streakAt(no));store.set("day_"+m,s)}store.set("run_"+m,null);
-  logE("day_win",{no,s:Math.round(t/1000),h});STATS.day(no,Math.round(t/1000),h);if(m==="boss")hints+=3;else{wins++;store.set("wins",wins);if(wins%HINT_EVERY===0){hints++;dayRun.plus=true}}store.set("hints",hints);showHints()}
+  logE("day_win",{no,s:Math.round(t/1000),h});STATS.day(no,Math.round(t/1000));if(m==="boss"){hints+=3;addDraws(1)}else{wins++;store.set("wins",wins);if(wins%HINT_EVERY===0){hints++;dayRun.plus=true}}store.set("hints",hints);showHints()}
 function shareText(m,no){const [t,h]=dayStore(m).done[no],n=streakAt(no),st=m==="daily"&&n>1?`\n${n} days in a row`:"";
   return `I ${m==="daily"?"solved Linktionary Daily":"beat Linktionary Monster"} ${no+1} in ${clock(t)}${h?" with "+hintWord(h):""}${st}`+(SHARE_URL?"\n"+SHARE_URL:"")}
 const SHARE_URL=""; // the App Store link goes here once there is one
@@ -802,7 +802,7 @@ async function shareDay(m,no,btn){const text=shareText(m,no),P=NATIVE&&Capacitor
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied!"}catch(e){prompt("Copy this:",text)}}
 function dayCard(m,no,won){const [t,h]=dayStore(m).done[no],n=m==="daily"?streakAt(no):0,w=document.createElement("div");w.className="win day"+(m==="boss"?" boss":"")+(won?" rise":"");w.id="winbox";
-  const line=[hintWord(h),n>1?`🔥 ${n} days`:""].filter(Boolean).join(" · "),extra=m==="boss"?(won?"+3 hints":""):won&&dayRun.plus?"+1 hint":"";
+  const line=[hintWord(h),n>1?`🔥 ${n} days`:""].filter(Boolean).join(" · "),extra=m==="boss"?(won?"+3 hints, +1 link":""):won&&dayRun.plus?"+1 hint":"";
   w.innerHTML=`<div>${m==="boss"?`<div class="icon">${MONSTER}</div>`:""}<h2>${m==="daily"?dayName(m,no):"Monster beaten!"}</h2><p class="big">${clock(t)}</p>${line?`<p>${line}</p>`:""}${extra?`<p>${extra}</p>`:""}
     <button class="main" id="dShare">Share</button><button class="main" id="dDone" style="background:#6e6789;color:#fff">Done</button></div>`;
   document.body.appendChild(w);$("dShare").onclick=e=>{buzz(10);shareDay(m,no,e.currentTarget)};$("dDone").onclick=()=>{sfx("menu");w.remove();if(won)leaveDay();if(won||$("home").classList.contains("gone"))showHome()}}
@@ -831,7 +831,7 @@ function teach(then){const next=()=>{const c=lessons()[0];if(!c||c[0].undo&&taug
 function build(){
   if(!mode&&allDone()){built=false;return showHome()} // every level beaten: wait at home for the next update
   document.querySelector('[data-reward]')?.remove();
-  cur={lv:level,t0:Date.now(),wrong:0,hints:0};unzoom();disarmSkip();
+  cur={lv:level,t0:Date.now(),wrong:0,hints:0};unzoom();disarm();
   let selected=mode?0:session.choose(level,LEVELS.length,i=>{const b=levelData(i);return b.d??b.chains*3+b.sol.length+b.n+b.alts});
   // Hard and Expert levels stay where they are (the playtest reordering only swaps ordinary levels)
   if(!mode&&(["hard","expert"].includes(levelData(level).kind)||["hard","expert"].includes(levelData(selected).kind)))selected=level;
@@ -858,13 +858,12 @@ function build(){
 }
 function stageUI(){if(mode){const d=new Date((dayRun.no*(mode==="boss"?7:1)+(mode==="boss"?5:0)+DAY0)*864e5);
     $("league").textContent=mode==="boss"?"Weekend":d.toLocaleDateString("en",{timeZone:"UTC",month:"short",day:"numeric"});$("league").style.background=mode==="boss"?"#6b3fc4":"#1f8a56";$("pipsbar").innerHTML="";
-    const k=mode==="boss"?"expert monster":"";$("boardBox").className="board"+(k?" "+k:"");$("tag").className="tag"+(k?" "+k:"");$("tag").textContent="";$("skip").disabled=true;$("skip").style.opacity=.45;return}
+    const k=mode==="boss"?"expert monster":"";$("boardBox").className="board"+(k?" "+k:"");$("tag").className="tag"+(k?" "+k:"");$("tag").textContent="";return}
   const s=stageOf(level),p=posOf(level),lg=LEAGUES[Math.floor(s/4)];
   $("league").textContent=stageName(s);$("league").style.background=lg[1];
   $("pipsbar").innerHTML=Array.from({length:10},(_,i)=>`<span class="sp${i<p?" done":i===p?" cur":""}${i===4&&s>0?" h":""}${i===9?L.monster||s%4===3?" e m":" e":""}">${i===9&&s%4===3?MONSTER:""}</span>`).join("");
   const k=L.monster?"expert monster":L.kind==="hard"||L.kind==="expert"?L.kind:"";$("boardBox").className="board"+(k?" "+k:"");
-  $("tag").className="tag"+(k?" "+k:"");$("tag").textContent="";
-  $("skip").disabled=L.kind==="expert";$("skip").style.opacity=L.kind==="expert"?.45:""}
+  $("tag").className="tag"+(k?" "+k:"");$("tag").textContent="";}
 const MONSTER='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 34L14 8L40 22ZM80 34L86 8L60 22Z" fill="#ffd42e" stroke="#2a1460" stroke-width="5" stroke-linejoin="round"/><rect x="10" y="20" width="80" height="72" rx="24" fill="#8a4fe0" stroke="#2a1460" stroke-width="5"/><circle cx="35" cy="47" r="12" fill="#fff"/><circle cx="65" cy="47" r="12" fill="#fff"/><circle cx="37" cy="49" r="5.5" fill="#2a1460"/><circle cx="63" cy="49" r="5.5" fill="#2a1460"/><path d="M28 68H72C70 82 60 85 50 85S30 82 28 68Z" fill="#2a1460"/><path d="M34 68H44L39 76ZM56 68H66L61 76Z" fill="#fff"/></svg>';
 function warn(kind){const w=document.createElement("div");w.className="win warn "+kind+(L.monster?" monster":"");w.id="winbox";const s=stageOf(level);
   w.innerHTML=kind==="hard"?`<div><div class="icon">🔥</div><h2>Hard level</h2><p>Tougher than usual.</p><button class="main" id="ok">I'm ready</button></div>`
@@ -1011,7 +1010,7 @@ let party=false; // the board is solved and the confetti is on its way: nothing 
 // everything a win earns is saved here, and the saved level moves on, so closing the app before Next loses nothing and repeats nothing
 let solved=null;function levelSolved(){if(solved)return;const expert=L.kind==="expert",s=Math.round((Date.now()-cur.t0)/1000);solved={plus:0};
   session.end("win");logE("win",{s,...(expert?{expert:1}:{})});STATS.done(s);record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);
-  if(expert){const g=stageOf(level);if(!cleared.includes(g)){cleared.push(g);store.set("cleared",cleared)}solved.plus=3}else if(wins%HINT_EVERY===0)solved.plus=1;
+  if(expert){const g=stageOf(level);if(!cleared.includes(g)){cleared.push(g);store.set("cleared",cleared)}solved.plus=3;addDraws(1)}else if(wins%HINT_EVERY===0)solved.plus=1;
   hints+=solved.plus;store.set("hints",hints);store.set("lines",null);store.set("level",level+1)}
 // Experts, Monsters and dailies get the fanfare and confetti; other boards play their links back as a tune
 function celebrate(){const big=!!mode||L.kind==="expert";setTimeout(win,L.kind==="expert"?1700:big?1150:Math.max(900,links.length*110+650));unzoom();sfx(big?"win":"tune",links.length);buzz(big?[20,40,20,40,80]:[20,40,30]);
@@ -1069,7 +1068,7 @@ function stageWin(){const s=stageOf(level);const ti=themeAt(s),th=THEMES[ti],las
   const w=document.createElement("div");w.className="rank "+(big?"big":"small");w.id="winbox";w.style.setProperty("--lg",BADGE[Math.floor(to/4)][1]);
   w.innerHTML=`<div class="rays"></div><div class="stagebox">${last?"":badgeHTML(s,"old")}${badgeHTML(to,"new")}<div class="bits">${Array.from({length:big?26:12},(_,k)=>{const n=big?26:12,a=k/n*6.283+(k%3)*.12,r=(big?150:105)+(k*37%60);return `<i style="--x:${Math.round(Math.cos(a)*r)}px;--y:${Math.round(Math.sin(a)*r)}px;--r:${k*67%360}deg;background:${["#ffd42e","#ff6a3d","#fff","var(--lg)"][k%4]}"></i>`}).join("")}</div></div>
     <h2>${last?"You beat them all!":stageName(to)}</h2>
-    <div class="gets"><span class="get"><svg viewBox="0 0 24 24" fill="none" stroke="#e8a400" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18H15M10 21H14M8.5 15C6.5 13.6 5.5 11.7 5.5 9.5A6.5 6.5 0 0 1 18.5 9.5C18.5 11.7 17.5 13.6 15.5 15V18H8.5Z"/></svg>+3</span>${th?`<button class="get" id="tryTheme"><em style="background:${th[1]}"><i style="background:${th[2]}"></i><i style="background:${th[3]}"></i><i style="background:${th[3]}"></i><i style="background:${th[2]}"></i></em><span>Use ${th[0]}</span></button>`:""}</div>
+    <div class="gets"><span class="get"><svg viewBox="0 0 24 24" fill="none" stroke="#e8a400" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18H15M10 21H14M8.5 15C6.5 13.6 5.5 11.7 5.5 9.5A6.5 6.5 0 0 1 18.5 9.5C18.5 11.7 17.5 13.6 15.5 15V18H8.5Z"/></svg>+3</span><span class="get"><svg viewBox="0 0 24 24" fill="none" stroke="#7a4fd0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="13" width="8.5" height="8.5" rx="2.4"/><rect x="13" y="2.5" width="8.5" height="8.5" rx="2.4"/><path d="M6.75 13V9.2A2.45 2.45 0 0 1 9.2 6.75H13"/></svg>+1</span>${th?`<button class="get" id="tryTheme"><em style="background:${th[1]}"><i style="background:${th[2]}"></i><i style="background:${th[3]}"></i><i style="background:${th[3]}"></i><i style="background:${th[2]}"></i></em><span>Use ${th[0]}</span></button>`:""}</div>
     <button class="main" id="next">${last?"Home":"Next level"}</button><div class="flash2"></div>`;
   document.body.appendChild(w);
   const hit=big?1500:620,timers=[];const at=(ms,f)=>timers.push(setTimeout(f,ms));
@@ -1094,7 +1093,8 @@ function win(){party=false;if(mode){if(!dayRun.over)daySolved();if(mode==="boss"
 function gained(n){const h=$("hint"),e=document.createElement("span");e.className="plus1";e.textContent=`+${n} hint`;h.appendChild(e);setTimeout(()=>e.remove(),1800);h.classList.remove("stuck");void h.offsetWidth;h.classList.add("stuck")}
 $("reset").onclick=()=>{session.end("reset");store.set(slot("lines"),null);build()};
 function gotHint(){logE("ad_watched");STATS.ad("hint");hints++;store.set("hints",hints);showHints();$("msg").textContent="Hint added"}
-function offerHint(){logE("ad_offer");if(NATIVE)return nativeOffer();session.offer($("msg"),"+1 hint",gotHint)}
+function gotDraw(){logE("ad_watched");STATS.ad("link");addDraws(1);$("msg").textContent="Link added"}
+function offer(what,got){logE("ad_offer");if(NATIVE)return nativeOffer(what,got);session.offer($("msg"),what,got)}
 
 // ads between levels: one after every AD_EVERY wins, never in the first AD_FROM levels or before an Expert
 let AD_EVERY=3,AD_FROM=10;let adWins=store.get("adWins",0);
@@ -1137,8 +1137,8 @@ const NATADS=(()=>{const A=()=>plug("AdMob"),id=k=>(ADCFG.live?ADCFG.ids:ADCFG.t
       show(()=>A().showRewardVideoAd(),{showed:"onRewardedVideoAdShowed",closed:"onRewardedVideoAdDismissed",failed:"onRewardedVideoAdFailedToShow",reward:"onRewardedVideoAdReward"},w=>done(w))},
     async choices(){try{await A().showPrivacyOptionsForm()}catch(e){}}}})();
 const ADS=NATIVE?NATADS:WEBADS;
-function nativeOffer(){if(!plug("AdMob"))return;const b=document.createElement("button"),at=level;b.textContent="+1 hint · Watch ad";$("msg").append(" ",b);
-  b.onclick=()=>{b.disabled=true;b.textContent="Loading…";ADS.reward((won,none)=>{if(won)gotHint();else if(at===level)$("msg").textContent=none?"No ad right now. Try again later.":""})}}
+function nativeOffer(what,got){if(!plug("AdMob"))return;const b=document.createElement("button"),at=level;b.textContent=what+" · Watch ad";$("msg").append(" ",b);
+  b.onclick=()=>{b.disabled=true;b.textContent="Loading…";ADS.reward((won,none)=>{if(won)got();else if(at===level)$("msg").textContent=none?"No ad right now. Try again later.":""})}}
 // ---------- "Remove ads" purchase (app only) ----------
 const SHOP={product:null,
   setOwned(v){noAds=v;store.set("noAds",v)},
@@ -1162,17 +1162,6 @@ function wireAppSettings(w){const redo=()=>{w.remove();openSettings()};
   if($("sChoices"))$("sChoices").onclick=()=>ADS.choices();
   if($("sStats"))$("sStats").onchange=e=>STATS.set(e.target.checked);
   $("sPrivacy").onclick=()=>window.open(PRIVACY_URL,"_blank")}
-let skipArmed=null;const disarmSkip=()=>{clearTimeout(skipArmed);skipArmed=null;$("skip").classList.remove("armed")};
-$("skip").onclick=()=>{
-  if(mode)return;
-  if(L.kind==="expert"){$("msg").textContent=L.monster?"Can't skip Monsters.":"Can't skip Experts.";return}
-  if(hints<1&&!freeHints()){if($("msg").querySelector("button"))return;$("msg").textContent=`Skipping costs a hint. You earn one every ${HINT_EVERY} levels you finish.`;offerHint();return}
-  if(!skipArmed){$("msg").textContent="Tap again to skip (1 hint)";$("skip").classList.add("armed");skipArmed=setTimeout(()=>{skipArmed=null;$("skip").classList.remove("armed");$("msg").textContent=""},3000);return}
-  disarmSkip();
-  if(!freeHints())hints--;store.set("hints",hints);showHints();logE("skip");STATS.skip();
-  session.end("skip");record("skipped");level++;store.set("level",level);
-  if(TESTING()){const n=newThings(level).map(thing);taught=taught.filter(t=>!n.includes(t))} // while testing, show the card again
-  build()};
 // What the next hint should do. A wrong link goes first. Then, if the lines drawn so far leave no room for the rest, the one in the way.
 // Otherwise it points out a link that still fits, with a route that leaves room for the others
 const pairKey=(x,y)=>[x,y].sort().join("|"),linkKey=l=>pairKey(W(l.a).w,W(l.b).w);
@@ -1194,9 +1183,9 @@ function shortest([a,b],taken,words){const at=w=>{const x=L.words.find(o=>o.w===
 const STUCK_S=30,STUCK_WRONG=3,NUDGE_S=12;let idle={s:0,b:"",n:0,w:0,next:0};
 setInterval(()=>{if(!L||!cur||document.hidden||party||$("winbox")||!$("home").classList.contains("gone"))return;
   if(idle.b!==cur.b||links.length>idle.n)idle={s:0,b:cur.b,n:links.length,w:cur.wrong,next:0};idle.n=links.length;idle.s++;
-  if((idle.s<STUCK_S&&cur.wrong-idle.w<STUCK_WRONG)||idle.s<idle.next||drag||hints<1&&!freeHints())return;
-  idle.next=idle.s+NUDGE_S;const h=$("hint");h.classList.remove("stuck");void h.offsetWidth;h.classList.add("stuck")},1000);
-$("hint").addEventListener("animationend",e=>{if(e.animationName==="hintglow")$("hint").classList.remove("stuck")});
+  if((idle.s<STUCK_S&&cur.wrong-idle.w<STUCK_WRONG)||idle.s<idle.next||drag||hints<1&&draws<1&&!freeHints())return;
+  idle.next=idle.s+NUDGE_S;const h=$(hints<1&&!freeHints()?"draw":"hint");h.classList.remove("stuck");void h.offsetWidth;h.classList.add("stuck")},1000);
+["hint","draw"].forEach(i=>$(i).addEventListener("animationend",e=>{if(e.animationName==="hintglow")$(i).classList.remove("stuck")}));
 $("hint").onclick=()=>{
   idle={s:0,b:cur&&cur.b,n:links.length,w:cur?cur.wrong:0,next:0};
   // a hint already paid for on this board is free to see again, even with none left
@@ -1204,15 +1193,32 @@ $("hint").onclick=()=>{
   if(!told.includes(what)){
     if(hints<=0&&!freeHints()){if($("msg").querySelector("button"))return;
       $("msg").textContent=`You earn a hint every ${HINT_EVERY} levels you finish.`;
-      offerHint();return}
+      offer("+1 hint",gotHint);return}
     store.set(slot("hinted"),{b:id,k:told.concat(what,h.way!=null?[linkKey(links[h.way])]:[])}); // seeing that link's new route is part of the same hint
     session.hint();if(cur)cur.hints++;if(dayRun){dayRun.h++;dayTick()}logE("hint");if(!freeHints())hints--;store.set("hints",hints);showHints();STATS.hint()}
   sfx("hint");unzoom();const off=h.bad??h.way;
   if(off!=null){const l=links[off];links.splice(off,1);render();const n=document.createElement("span"),good=h.way!=null;snapAway(l,good?"#2fae5a":undefined);n.className=good?"note good":"note"; // green: the words were right
     n.textContent=good?`"${l.label}" is right! Draw it another way.`:`"${l.label}" is a real link, but it isn't part of the answer.`;$("msg").replaceChildren(n);return}
-  svg.querySelectorAll(".ghost").forEach(x=>x.remove());const gl=line(h.path,"#fff","ghost");setTimeout(()=>gl.remove(),3000);
   h.show.pair.forEach(w=>{const x=L.words.find(o=>o.w===w),d=el(x.r,x.c);d.classList.remove("hint");void d.offsetWidth;d.classList.add("hint")});
   $("msg").textContent=`Try ${h.show.pair[0].toUpperCase()} and ${h.show.pair[1].toUpperCase()}`};
+// Draws one whole link. The pair a hint already lit comes first, and any line in the way is taken off. Two taps, because these are rare
+let armed=null;const disarm=()=>{clearTimeout(armed);armed=null;$("draw").classList.remove("armed")};
+$("draw").onclick=()=>{
+  if(!L||party)return;const id=boardId(L),of=s=>{const x=store.get(slot(s),null);return x&&x.b===id?x.k:[]},put=(s,k)=>store.set(slot(s),{b:id,k:[...new Set([...of(s),k])]});
+  const have=new Set(links.map(linkKey)),mine=of("drawn").filter(k=>!have.has(k)),keep=links.slice(),off=[];
+  // work out the link first: nothing changes on the board until it is paid for
+  let h=null;for(let i=0;i<40;i++){h=planHint(mine.length?mine:of("hinted"));if(!h||h.show)break;off.push(links.splice(h.bad??h.way,1)[0])}
+  const now=links;links=keep;if(!h||!h.show)return;
+  const what=pairKey(...h.show.pair),paid=mine.includes(what)||freeHints();
+  if(!paid){
+    if(draws<1){if($("msg").querySelector("button"))return;$("msg").textContent="You get one for every Expert you beat.";offer("+1 link",gotDraw);return}
+    if(!armed){$("msg").textContent="Tap again to draw a link";$("draw").classList.add("armed");armed=setTimeout(()=>{disarm();$("msg").textContent=""},3000);return}
+    addDraws(-1)}
+  disarm();idle={s:0,b:cur&&cur.b,n:now.length,w:cur?cur.wrong:0,next:0};
+  if(!mine.includes(what)){session.hint();if(cur)cur.hints++;if(dayRun){dayRun.h++;dayTick()}logE("drawn");STATS.draw()}
+  put("drawn",what);put("hinted",what); // if it comes undone, seeing or drawing it again is free
+  unzoom();buzz(12);links=now;drag=null;render();off.forEach(l=>snapAway(l,L.sol.some(p=>pairKey(...p)===linkKey(l))?"#2fae5a":undefined));
+  const at=c=>wordAt.get(key(...c)),a=at(h.path[0]),b=at(h.path[h.path.length-1]);drag={a,cells:h.path.map(c=>[...c]),color:freeColor(),target:b};finish(b)};
 // results as plain text, shared through the phone's share menu (or copied) so testers can send them to you
 function resultsText(){
   const ls=Object.keys(stats).map(Number).sort((a,b)=>a-b),won=ls.filter(l=>stats[l].r==="won").length,skipped=ls.filter(l=>stats[l].r==="skipped").length;
@@ -1223,7 +1229,7 @@ function resultsText(){
   return [`Linktionary results`,`On level ${level} (${stageName(stageOf(level))}). Won ${won}, skipped ${skipped}. Hints left ${hints}. Stages cleared: ${cleared.length}.`,
     `Opened the game ${n("open")} time${n("open")===1?"":"s"} over ${days} day${days===1?"":"s"}. Played ${t(played)} in all, ${t(avg)} per level won.`,
     `Daily boards done ${dayCount("daily")}, best streak ${dayStore("daily").best}, weekend monsters beaten ${dayCount("boss")}.`,
-    `Wrong links ${n("wrong")}, hints used ${n("hint")}, skips ${n("skip")}, bonus offers seen ${n("ad_offer")}, taken ${n("ad_watched")}.`,``,
+    `Wrong links ${n("wrong")}, hints used ${n("hint")}, links drawn ${n("drawn")}, bonus offers seen ${n("ad_offer")}, taken ${n("ad_watched")}.`,``,
     ...ls.map(l=>{const x=stats[l];return `L${l}${x.b?" ["+x.b+"]":""} ${x.r==="won"?"won":"SKIPPED"} ${t(x.s)}, ${x.w} wrong, ${x.h} hint${x.h===1?"":"s"}`})].join("\n")}
 async function sendResults(btn){const text=resultsText();
   if(navigator.share){try{await navigator.share({title:"Linktionary results",text});return}catch(e){if(e&&e.name==="AbortError")return}}
