@@ -44,8 +44,6 @@ svg.paths .snap{stroke-width:.34;stroke-dasharray:.5 0 .5 1;animation:snap .9s l
 @keyframes fadeaway{to{opacity:0}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 svg.paths{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
-/* the light around the lines: a copy of them in white, blurred, on its own layer so the lines stay sharp */
-svg.paths.glow{filter:blur(4px);opacity:.75}
 svg.paths polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ghost{stroke:#fff;stroke-dasharray:.12 .18;opacity:.85}
 .found{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;justify-content:center}
@@ -816,7 +814,6 @@ function build(){
     if(rockSet.has(k))d.classList.add("rock");
     if(wordAt.has(k)){const w=W(wordAt.get(k));d.classList.add("word");d.innerHTML=`<span class="pips"></span><span class="t">${w.w}</span>`;d.dataset.len=w.w.length}
     g.appendChild(d);cellEls.push(d)}
-  glow=document.createElementNS("http://www.w3.org/2000/svg","svg");glow.setAttribute("class","paths glow");glow.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);glow.setAttribute("preserveAspectRatio","none");g.appendChild(glow);
   svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","paths");svg.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);svg.setAttribute("preserveAspectRatio","none");g.appendChild(svg);
   fx=document.createElementNS("http://www.w3.org/2000/svg","svg");fx.setAttribute("class","fx");fx.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);fx.setAttribute("preserveAspectRatio","none");g.appendChild(fx);
   $("lvl").textContent=mode?dayName(mode,dayRun.no):"Level "+level;$("msg").textContent="";fit();render();
@@ -874,11 +871,9 @@ function pt([r,c]){const g=$("grid").getBoundingClientRect(),b=el(r,c).getBoundi
   return [((b.left+b.width/2-g.left)/g.width*L.n).toFixed(3),((b.top+b.height/2-g.top)/g.height*L.n).toFixed(3)]}
 function line(cells,color,cls){const p=document.createElementNS("http://www.w3.org/2000/svg","polyline");p.setAttribute("points",cells.map(c=>pt(c).join(",")).join(" "));
   p.setAttribute("stroke",color);p.setAttribute("stroke-width",cls?".12":".32");if(cls)p.setAttribute("class",cls);svg.appendChild(p);return p}
-let glow=null;
 function render(){
   if(!drag)store.set(slot("lines"),links.length&&!L.words.every((w,i)=>deg(i)===w.need)?{b:boardId(L),l:links}:null);
-  svg.innerHTML="";glow.innerHTML="";[...links,...(drag?[drag]:[])].forEach(l=>glow.appendChild(line(l.cells,"#fff")));
-  links.forEach(l=>line(l.cells,l.color));
+  svg.innerHTML="";links.forEach(l=>line(l.cells,l.color));
   links.forEach(l=>{const m=l.cells[Math.floor(l.cells.length/2)],[x,y]=pt(m);const NS="http://www.w3.org/2000/svg";
     const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",".2");c.setAttribute("fill","#fff");c.setAttribute("stroke",l.color);c.setAttribute("stroke-width",".06");svg.appendChild(c);
     const t=document.createElementNS(NS,"text");t.setAttribute("x",x);t.setAttribute("y",+y+.09);t.setAttribute("text-anchor","middle");t.setAttribute("font-size",".26");t.setAttribute("font-weight","700");t.setAttribute("fill",l.color);t.textContent=TYPES[l.t].sym;svg.appendChild(t)});
