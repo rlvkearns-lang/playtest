@@ -713,7 +713,7 @@ const STATS=(()=>{const P=n=>NATIVE&&Capacitor.Plugins?Capacitor.Plugins[n]:null
   const allowed=()=>ok===null?!europe:ok;
   const out=(name,params)=>{try{Promise.resolve(fb().logEvent({name,params})).catch(()=>{})}catch(e){}};
   const send=(name,params)=>{if(!fb()||ok===false)return;params={level,mode:mode||"levels",...params};if(on)out(name,params);else if(waiting.length<200)waiting.push([name,params])};
-  async function begin(){if(!fb()||on||!allowed())return;try{await fb().setEnabled({enabled:true});await fb().setUserProperty({key:"build",value:ADCFG.live?"live":store.get("tester",false)?"test":"friends"})}catch(e){return}
+  async function begin(){if(!fb()||on||!allowed())return;try{await fb().setEnabled({enabled:true});await fb().setUserProperty({key:"build",value:store.get("tester",false)?"test":ADCFG.live?"live":"friends"})}catch(e){return}
     if(!allowed())return;on=true;waiting.splice(0).forEach(x=>out(...x));tune()}
   // numbers you can change in Firebase without an update. Anything silly or missing keeps the built-in value
   async function tune(){const c=P("FirebaseRemoteConfig");if(!c)return;const num=async(k,lo,hi,set)=>{const v=(await c.getNumber({key:k})).value;if(Number.isInteger(v)&&v>=lo&&v<=hi)set(v)};
@@ -1113,30 +1113,31 @@ const WEBADS={ready:()=>true,start(){},interstitial(done){const w=document.creat
   const t=setInterval(()=>{n--;if(n>0){b.textContent=n;return}clearInterval(t);b.textContent="✕";b.disabled=false},1000);
   b.onclick=()=>{if(b.disabled)return;w.remove();done()}}};
 // ---------- AdMob (app only) ----------
-// live:false uses Google's public test ads. Before release: put your own IDs in here AND in Info.plist and AndroidManifest.xml, then set live:true
+// live:false uses Google's public test ads. app/make_www.py puts the real IDs in and sets live:true for the app.
+// 5 taps on the word Settings switches a phone to test ads, so its owner never taps a real one
 const ADCFG={live:false,
   ids:{ios:{inter:"",reward:""},android:{inter:"",reward:""}},
   test:{ios:{inter:"ca-app-pub-3940256099942544/4411468910",reward:"ca-app-pub-3940256099942544/1712485313"},android:{inter:"ca-app-pub-3940256099942544/1033173712",reward:"ca-app-pub-3940256099942544/5224354917"}}};
 const NO_ADS_ID="com.linktionary.game.removeads",PRIVACY_URL="https://rlvkearns-lang.github.io/playtest/privacy.html";
 const plug=n=>NATIVE&&Capacitor.Plugins?Capacitor.Plugins[n]:null;
 let noAds=store.get("noAds",false),privacyChoices=false;
-const NATADS=(()=>{const A=()=>plug("AdMob"),id=k=>(ADCFG.live?ADCFG.ids:ADCFG.test)[Capacitor.getPlatform()][k];
+const NATADS=(()=>{const A=()=>plug("AdMob"),real=()=>ADCFG.live&&!store.get("tester",false),id=k=>(real()?ADCFG.ids:ADCFG.test)[Capacitor.getPlatform()][k];
   // ads are never personalised (npa) and always rated for everyone
-  const opt=k=>({adId:id(k),isTesting:!ADCFG.live,npa:true});
+  const opt=k=>({adId:id(k),isTesting:!real(),npa:true});
   let started=null,loaded=false,loading=false,busy=false;
   // consent comes first; no ad is requested until Google's consent tool allows it
   async function start(){return started||=(async()=>{const a=A();if(!a)throw Error("no AdMob");
       let c=await a.requestConsentInfo();if(c.isConsentFormAvailable&&c.status==="REQUIRED")c=await a.showConsentForm();
       privacyChoices=c.privacyOptionsRequirementStatus==="REQUIRED";if(!c.canRequestAds)throw Error("no consent");
       await a.initialize({maxAdContentRating:"General"});load()})().catch(e=>{started=null;throw e})}
-  async function load(){if(loaded||loading||noAds)return;loading=true;try{await A().prepareInterstitial(opt("inter"));loaded=true}catch(e){}loading=false}
+  async function load(){if(loaded||loading||noAds)return;loading=true;const was=real();try{await A().prepareInterstitial(opt("inter"));loaded=was===real()}catch(e){}loading=false}
   // shows a full-screen ad and always comes back exactly once, even if the ad never opens
   function show(run,ev,done){busy=true;const subs=[];let over=false,won=false;
     const end=()=>{if(over)return;over=true;busy=false;clearTimeout(guard);subs.forEach(async h=>{try{(await h).remove()}catch(e){}});done(won)};
     const guard=setTimeout(end,6000),on=(n,f)=>subs.push(A().addListener(n,f));
     on(ev.showed,()=>clearTimeout(guard));on(ev.closed,end);on(ev.failed,end);if(ev.reward)on(ev.reward,()=>won=true);
     Promise.resolve().then(run).catch(end)}
-  return {start:()=>start().catch(()=>{}),ready(){if(noAds)return false;if(!loaded)start().then(load).catch(()=>{});return loaded&&!busy},
+  return {forget(){loaded=false},start:()=>start().catch(()=>{}),ready(){if(noAds)return false;if(!loaded)start().then(load).catch(()=>{});return loaded&&!busy},
     interstitial(done){loaded=false;show(()=>A().showInterstitial(),{showed:"interstitialAdShowed",closed:"interstitialAdDismissed",failed:"interstitialAdFailedToShow"},()=>{done();load()})},
     async reward(done){try{await start();await A().prepareRewardVideoAd(opt("reward"))}catch(e){return done(false,true)}
       show(()=>A().showRewardVideoAd(),{showed:"onRewardedVideoAdShowed",closed:"onRewardedVideoAdDismissed",failed:"onRewardedVideoAdFailedToShow",reward:"onRewardedVideoAdReward"},w=>done(w))},
@@ -1157,7 +1158,7 @@ const SHOP={product:null,
 if(NATIVE)SHOP.load();
 STATS.begin();
 function appSettings(){// extra Settings rows in the app
-  return `${STATS.has()?`<label class="row">Share play stats<input type="checkbox" class="sw" id="sStats"${STATS.allowed()?" checked":""}></label>`:""}${noAds?`<div class="row">Ads removed<b>✓</b></div>`:SHOP.product?`<button class="main" id="sNoAds">Remove ads · ${SHOP.product.priceString}</button>`:""}
+  return `${ADCFG.live&&store.get("tester",false)?`<div class="row">Test ads<b>✓</b></div>`:""}${STATS.has()?`<label class="row">Share play stats<input type="checkbox" class="sw" id="sStats"${STATS.allowed()?" checked":""}></label>`:""}${noAds?`<div class="row">Ads removed<b>✓</b></div>`:SHOP.product?`<button class="main" id="sNoAds">Remove ads · ${SHOP.product.priceString}</button>`:""}
     <div class="links">${plug("NativePurchases")&&!noAds?`<button id="sRestore">Restore purchase</button>`:""}${privacyChoices?`<button id="sChoices">Privacy choices</button>`:""}<button id="sPrivacy">Privacy policy</button></div>`}
 function wireAppSettings(w){const redo=()=>{w.remove();openSettings()};
   if($("sNoAds"))$("sNoAds").onclick=async e=>{const b=e.currentTarget,t=b.textContent;b.disabled=true;b.textContent="One moment…";let ok=false;try{ok=await SHOP.buy()}catch(x){}
@@ -1262,7 +1263,7 @@ function openSettings(){
     ${NATIVE?appSettings():`<button class="main" id="sSend">Send my results</button>`}
     <button class="main" id="sDone" style="background:#6e6789">Done</button></div>`;
   document.body.appendChild(w);
-  let taps=0;if(NATIVE&&!ADCFG.live)w.querySelector("h2").onclick=()=>{if(++taps<5)return;store.set("tester",!store.get("tester",false));buzz(30);showHints();w.remove();openSettings()};
+  let taps=0;if(NATIVE)w.querySelector("h2").onclick=()=>{if(++taps<5)return;store.set("tester",!store.get("tester",false));buzz(30);ADS.forget();showHints();w.remove();openSettings()};
   $("sSound").onchange=e=>{settings.sound=e.target.checked;saveSettings();if(settings.sound)sfx("link","C")};
   $("sVibe").onchange=e=>{settings.vibe=e.target.checked;saveSettings();buzz(30)};
   $("sBig").onchange=e=>{settings.big=e.target.checked;saveSettings()};
