@@ -181,7 +181,7 @@ dialog button{background:#282540;color:white}
 h1{font-size:clamp(21px,7vw,33px);transform:rotate(-3deg);text-shadow:0 2px white}
 .logo{color:#ee472f}.lvl,.gear{background:#fff9ed;box-shadow:0 3px #e4a87f}
 .types .type{background:#fff9ed;border-radius:13px;box-shadow:0 2px #b2473026}
-.types .type b{background:#dc3e22;color:white}.types .type:nth-child(2) b{background:#006fc4}.types .type:nth-child(3) b{background:#007957}.types .type:nth-child(4) b{background:#8543c8}
+.types .type b{background:#dc3e22;color:white}.types .kO b,.nm.kO b{background:#006fc4}.types .kS b,.nm.kS b{background:#007957}.types .kP b,.nm.kP b{background:#8543c8}
 #boardBox{border-radius:20px;box-shadow:0 5px #291652,0 11px 18px #6f285133,inset 0 2px #fff4}
 .cell{border-radius:21%;box-shadow:inset 0 2px 3px #1c094633}.word{box-shadow:inset 0 -3px #d8b9a4,0 2px #281655,inset 0 2px white}.word.done{box-shadow:inset 0 -3px #0002,0 2px #281655}
 .btns button,.win button.main{border-radius:16px;background:#fff9ed}
@@ -254,6 +254,20 @@ h1{transform:none;text-shadow:none}
 .ex span{background:#fff;border-radius:14px;padding:15px 14px;font-weight:700;font-size:22px;color:#2d1f55;box-shadow:0 5px 0 #d8cdbb;position:relative;z-index:1}
 .ex i{width:34px;height:12px;background:var(--c);position:relative;z-index:2;font-style:normal}
 .ex b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:30px;height:30px;display:grid;place-items:center;border:4px solid var(--c);border-radius:50%;background:#fff;color:var(--c);font-size:16px}
+/* the links draw themselves in, one row after the other */
+.win.intro .ex:not(.undo) i{transform-origin:0 50%;animation:exline .4s calc(.35s + var(--row,0)*.7s) ease-out backwards}.win.intro .ex:not(.undo) b{animation:expop .35s calc(.6s + var(--row,0)*.7s) cubic-bezier(.3,1.6,.5,1) backwards}
+@keyframes expop{from{transform:translate(-50%,-50%) scale(0)}}@keyframes exline{from{transform:scaleX(0)}}
+.kinds{display:grid;gap:14px;margin:0 0 22px}.kinds .ex{margin:6px 0 0}.kinds>div{animation:kindin .35s calc(.25s + var(--row)*1.15s) cubic-bezier(.3,1.5,.5,1) backwards}
+.nm{display:inline-flex;align-items:center;gap:6px;font:600 17px/1.3 Fredoka,system-ui,sans-serif;color:var(--ink);background:#fff;border-radius:15px;padding:5px 12px 5px 7px;white-space:nowrap}
+.nm b{min-width:24px;height:24px;box-sizing:border-box;display:grid;place-items:center;border-radius:7px;background:#dc3e22;color:#fff;font-size:16px}
+.nm.fly{position:fixed;z-index:39;margin:0;pointer-events:none;transform-origin:0 0;box-shadow:0 6px 18px #2d1f5540}.type.landed{animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+.win.intro .kinds .ex:not(.undo) i{animation-delay:calc(.65s + var(--row)*1.15s)}.win.intro .kinds .ex:not(.undo) b{animation-delay:calc(.95s + var(--row)*1.15s)}
+@keyframes kindin{from{opacity:0;transform:translateY(14px) scale(.9)}}
+/* taking a link back: a finger taps the line and it goes, over and over */
+.ex.undo{margin-bottom:44px}.ex.undo i{width:72px;animation:exgone 3.2s linear infinite}.ex.undo .hand{position:absolute;z-index:3;left:50%;top:50%;width:46px;height:56px;margin:0 0 0 -17px;animation:extap 3.2s ease-in-out infinite}.ex.undo{position:relative}
+@keyframes exgone{0%,41%{opacity:1;transform:none}52%,86%{opacity:0;transform:scaleY(.2)}94%,100%{opacity:1;transform:none}}
+@keyframes extap{0%,12%{transform:translate(26px,34px);opacity:0}28%{transform:translate(0,8px);opacity:1}36%{transform:translate(0,0) scale(.88)}44%{transform:translate(0,8px)}62%{transform:translate(0,8px);opacity:1}76%,100%{transform:translate(26px,34px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.kinds>div,.win.intro .ex i,.win.intro .ex b,.ex.undo .hand{animation:none!important}}
 .ex.three span{font-size:18px;padding:13px 10px}.ex.three i{width:26px}
 .tri{position:relative;height:150px;margin:0 0 22px}.tri svg{position:absolute;inset:0;width:100%;height:100%}.tri span{position:absolute;transform:translate(-50%,-50%);background:#fff;border-radius:12px;padding:12px 9px;font-weight:700;font-size:17px;color:#2d1f55;box-shadow:0 4px 0 #d8cdbb}
 .ex em,.tri em{position:absolute;top:3px;left:0;right:0;font:700 9px system-ui;letter-spacing:3px}
@@ -632,6 +646,7 @@ const SAVE=1,UPGRADE={},Keep=window.Capacitor&&Capacitor.isNativePlatform&&Capac
 let keepOn=false,keepT=0;
 function backUp(now){if(!keepOn)return;clearTimeout(keepT);if(!now){keepT=setTimeout(()=>backUp(true),400);return}
   const all={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("wl2_")&&k!=="wl2_events")all[k]=localStorage.getItem(k)}
+  if(!all.wl2_save)return; // wiped while the game was open: never copy an empty save over a good one
   try{Promise.resolve(Keep.set({key:"save",value:JSON.stringify(all)})).catch(()=>{})}catch(e){}}
 (function(){let v=store.get("save",0);const upgrade=()=>{for(v=v||1;v<SAVE;v++)if(UPGRADE[v])UPGRADE[v]();if(store.get("save",0)<SAVE)store.set("save",SAVE)};
   if(!Keep||v){upgrade();if(Keep){keepOn=true;backUp()}return}
@@ -768,7 +783,7 @@ function build(){
   wordAt=new Map(L.words.map((w,i)=>[key(w.r,w.c),i]));rockSet=new Set(L.rocks.map(x=>key(...x)));
   const kept=store.get(slot("lines"),null);links=kept&&kept.b===cur.b?kept.l:[];drag=null;streak=0;
   $("typesHead").innerHTML=L.types.length>1?`<em>${L.types.length} kinds</em> of link:`:"Link type:";
-  $("types").innerHTML=[...L.types].map(t=>`<div class="type"><b>${TYPES[t].sym}</b><div>${TYPES[t].name}<span>${TYPES[t].ex}</span></div></div>`).join("")+
+  $("types").innerHTML=[...L.types].map(t=>`<div class="type k${t}"><b>${TYPES[t].sym}</b><div>${TYPES[t].name}<span>${TYPES[t].ex}</span></div></div>`).join("")+
     (L.chains?`<div class="type"><b>●●</b><div>${L.monster?"Dots = links needed":"Needs 2 links"}<span>SUN→LIGHT→HOUSE</span></div></div>`:"");
   $("types").classList.toggle("compact",L.n>=7);
   const g=$("grid");g.innerHTML="";g.style.gridTemplateColumns=`repeat(${L.n},1fr)`;cellEls=[];
@@ -782,8 +797,9 @@ function build(){
   // a level that teaches something shows that card first, then its Hard, Expert or Monster card
   if(mode){const three=L.words.some(w=>w.need>2)&&level<=40&&!store.get("intro40",false)&&!store.get("intro3",false),go=()=>{if(mode==="boss"&&store.get("warnBoss",null)!==dayRun.no){store.set("warnBoss",dayRun.no);warn("expert")}};
     if(three){store.set("intro3",true);intro([{triple:true}],go)}else go();return}
-  const nt=newThings(level),warnNext=()=>{if((L.kind==="hard"||L.kind==="expert")&&!store.get("warn"+level,false)){store.set("warn"+level,true);warn(L.kind)}};
-  if(nt.length&&!store.get("intro"+level,false)){store.set("intro"+level,true);intro(nt,warnNext)}else warnNext()
+  const nt=newThings(level);if(level>1&&!nt.length&&!store.get("introUndo",false)){store.set("introUndo",true);nt.push({undo:true})}
+  const warnNext=()=>{if((L.kind==="hard"||L.kind==="expert")&&!store.get("warn"+level,false)){store.set("warn"+level,true);warn(L.kind)}};
+  if(nt.length&&(nt[0].undo||!store.get("intro"+level,false))){store.set("intro"+level,true);intro(nt,warnNext)}else warnNext()
 }
 function stageUI(){if(mode){const d=new Date((dayRun.no*(mode==="boss"?7:1)+(mode==="boss"?5:0)+DAY0)*864e5);
     $("league").textContent=mode==="boss"?"Weekend":d.toLocaleDateString("en",{timeZone:"UTC",month:"short",day:"numeric"});$("league").style.background=mode==="boss"?"#6b3fc4":"#1f8a56";$("pipsbar").innerHTML="";
@@ -800,15 +816,25 @@ function warn(kind){const w=document.createElement("div");w.className="win warn 
     :L.monster?`<div><div class="icon">${MONSTER}</div><h2>${mode?"Weekend monster":"Monster level"}</h2><p>${mode?"Win: +3 hints.":"Beat it to reach "+(level>=STAGES*10?"the end":LEAGUES[Math.floor(s/4)+1][0])+"."}</p><button class="main" id="ok">Let's go</button></div>`
     :`<div><div class="icon">★</div><h2>Expert level</h2><p>Win: +3 hints${themeAt(s)>0?" and a new colour":""}.</p><button class="main" id="ok">Let's go</button></div>`;
   document.body.appendChild(w);$("ok").onclick=()=>w.remove();$("ok").focus()}
+// the kinds leave the card and land in the bar above the board, so players know to look there
+function flyUp(w){const from=[...w.querySelectorAll(".nm")].map(e=>[e,e.getBoundingClientRect()]);w.remove();if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  from.forEach(([e,a],i)=>{const t=$("types").querySelector(".k"+e.dataset.k);if(!t||!e.animate)return;const z=t.getBoundingClientRect();t.style.opacity=0;e.classList.add("fly");e.style.left=a.left+"px";e.style.top=a.top+"px";document.body.appendChild(e);
+    e.animate([{transform:"none"},{transform:"translateY(8px) scale(1.08)",offset:.2},{transform:`translate(${z.left-a.left}px,${z.top-a.top}px) scale(${z.width/a.width},${z.height/a.height})`}],{duration:750,delay:i*350,easing:"cubic-bezier(.5,0,.2,1)",fill:"both"});
+    setTimeout(()=>{e.remove();t.style.opacity="";t.classList.add("landed");sfx("step",i+1);buzz(10)},750+i*350)})}
 function intro(things,then){const w=document.createElement("div");w.className="win intro";w.id="winbox";
   // title, example words, link symbol, line colour
-  const CARD={C:["Make a word",["RAIN","BOW"],"+","#ff7a3d"],O:["Link opposites",["HOT","COLD"],"↔","#9b5de5"],S:["Link words that match",["BIG","LARGE"],"=","#2fa8e8"],
-    P:["Link famous pairs",["SALT","PEPPER"],"&amp;","#e0a100"],chain:["Two dots, two links",["SUN","LIGHT","HOUSE"],"+","#ff7a3d"]};
+  const CARD={C:["Make a word",["RAIN","BOW"],"+","#ff7a3d"],O:["Link opposites",["HOT","COLD"],"↔","#006fc4"],S:["Link words that match",["BIG","LARGE"],"=","#007957"],
+    P:["Link famous pairs",["SALT","PEPPER"],"&amp;","#8543c8"],chain:["Two dots, two links",["SUN","LIGHT","HOUSE"],"+","#ff7a3d"]};
   const tri=()=>`<h2>Three dots, three links</h2><div class="tri"><svg viewBox="0 0 260 150" aria-hidden="true"><path d="M130 75H46M130 75H214M130 75V128" fill="none" stroke="#ff7a3d" stroke-width="12"/></svg><span style="left:50%;top:44%"><em>●●●</em>SNOW</span><span style="left:15%;top:44%">BALL</span><span style="left:85%;top:44%">FALL</span><span style="left:50%;top:86%">FLAKE</span></div>`;
-  const part=x=>{if(x.triple)return tri();const [title,ws,sym,col]=CARD[x.chain?"chain":x.t],three=ws.length>2;
-    return `<h2>${title}</h2><div class="ex${three?" three":""}" style="--c:${col}">${ws.map((t,k)=>`<span>${three&&k===1?"<em>●●</em>":""}${t}</span>`).join(`<i><b>${sym}</b></i>`)}</div>`};
+  const ex=(k,row)=>{const [,ws,sym,col]=CARD[k],three=ws.length>2;return `<div class="ex${three?" three":""}" style="--c:${col};--row:${row}">${ws.map((t,k)=>`<span>${three&&k===1?"<em>●●</em>":""}${t}</span>`).join(`<i><b>${sym}</b></i>`)}</div>`};
+  // a new kind on a board that also has kinds already learned: show them together, so nobody thinks the new one is the only rule
+  const NUM=["","","both","all three","all four"];
+  const undo=()=>`<h2>Tap a line to undo it</h2><div class="ex undo" style="--c:#ff7a3d"><span>RAIN</span><i></i><span>BOW</span><svg class="hand" viewBox="0 0 46 56" aria-hidden="true"><path d="M12 8a5.5 5.5 0 0 1 11 0v17l12 2.500q7 1.500 6 9l-1.500 9q-1.500 8-9.500 8H20q-5 0-8-4L3.500 38q-2.500-4 1-6t7.500 2z" fill="#fff" stroke="#2d1f55" stroke-width="3.500" stroke-linejoin="round"/></svg></div>`;
+  const part=x=>{if(x.triple)return tri();if(x.undo)return undo();const old=x.t?[...L.types].filter(t=>!things.some(y=>y.t===t)):[];
+    if(old.length)return `<h2>This board has ${NUM[old.length+1]}</h2><div class="kinds">`+[...old,x.t].map((k,n)=>`<div style="--row:${n};"><span class="nm k${k}" data-k="${k}"><b>${TYPES[k].sym}</b><span>${TYPES[k].name}</span></span>${ex(k,n)}</div>`).join("")+`</div>`;
+    const k=x.chain?"chain":x.t;return `<h2>${CARD[k][0]}</h2>`+ex(k,0)};
   w.innerHTML=`<div>${things.map(part).join("")}<button class="main" id="ok" disabled>Got it</button></div>`;
-  document.body.appendChild(w);$("ok").onclick=()=>{w.remove();then()};setTimeout(()=>{const b=w.querySelector("#ok");if(b)b.disabled=false},1500)} // a moment to read it before it can be tapped away
+  document.body.appendChild(w);$("ok").onclick=()=>{flyUp(w);then()};setTimeout(()=>{const b=w.querySelector("#ok");if(b)b.disabled=false},things.some(x=>x.undo)?2500:Math.max(1500,w.querySelectorAll(".kinds>div").length*1150+300))} // grey until the animation has played
 // keep the whole board and the buttons under it on screen without scrolling
 function fit(){
   if(!L || !cellEls?.length)return;
@@ -1137,7 +1163,7 @@ async function sendResults(btn){const text=resultsText();
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied! Paste it in a message"}catch(e){prompt("Copy this and send it:",text)}}
 // jump to any level while testing: in the app until ADCFG.live is true, in a browser only with #test on the address
 const testRow=()=>TESTING()?`<form class="row" id="sJump"><label class="free">∞ hints<input type="checkbox" class="sw" id="sFree"${freeHints()?" checked":""}></label><span class="jump">Level<input id="sLevel" type="number" inputmode="numeric" min="1" max="${LEVELS.length}" value="${level}" aria-label="Go to level"><button>Go</button></span></form>`:"";
-function jumpTo(n){level=Math.min(LEVELS.length,Math.max(1,Math.round(n)||level));store.set("level",level);["warn","intro"].forEach(k=>store.set(k+level,false));
+function jumpTo(n){level=Math.min(LEVELS.length,Math.max(1,Math.round(n)||level));store.set("level",level);["warn","intro"].forEach(k=>store.set(k+level,false));if(level===2)store.set("introUndo",false);
   $("winbox")?.remove();$("home").classList.add("gone");leaveDay();built=true;build()}
 function openSettings(){
   const w=document.createElement("div");w.className="win settings";w.id="winbox";
