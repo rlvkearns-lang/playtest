@@ -39,8 +39,6 @@ h1{font-size:clamp(22px,7.5vw,30px);line-height:1.05;margin:0;font-weight:700}
 .pips i{width:7px;height:7px;border-radius:50%;background:rgba(42,35,48,.25);box-shadow:inset 0 0 0 1.5px rgba(42,35,48,.35)}
 .word.done .pips i{box-shadow:inset 0 0 0 1.5px #fff}
 @keyframes hint{50%{box-shadow:0 0 0 4px #fff,0 0 20px 8px #fff3a0}}
-svg.paths .inway{stroke-width:.32;animation:inway .6s ease-in-out 4 both}
-@keyframes inway{0%,100%{opacity:0}50%{opacity:.75}}
 svg.paths .snap{stroke-width:.34;stroke-dasharray:.5 0 .5 1;animation:snap .9s linear both}
 @keyframes snap{0%,14%,28%{stroke-dasharray:.5 0 .5 1;opacity:1}7%,21%{}42%{stroke-dasharray:.5 0 .5 1;opacity:1}92%{opacity:1}100%{stroke-dasharray:0 1 0 1;opacity:0}}
 @keyframes fadeaway{to{opacity:0}}
@@ -131,7 +129,7 @@ html:not(.keys) button:focus-visible{outline:none}
 .win>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.3)}
 .win h2{font-size:30px;margin:0 0 6px}
 .win .big{font-size:26px;font-weight:700;margin:8px 0;color:#d9622b}
-@media(prefers-reduced-motion:reduce){svg.paths .snap{animation:fadeaway .9s both}.word.wrong,.word.hint,.chip.new{animation:none}svg.paths .inway{animation:none;opacity:.5}}
+@media(prefers-reduced-motion:reduce){svg.paths .snap{animation:fadeaway .9s both}.word.wrong,.word.hint,.chip.new{animation:none}}
 body{font-family:var(--font);color:var(--ink);margin:0}
 main{height:100vh;height:100dvh;padding:max(clamp(8px,2.2vh,20px),env(safe-area-inset-top)) clamp(10px,3.2vw,18px) max(6px,env(safe-area-inset-bottom));gap:clamp(4px,1vh,10px);max-width:540px;justify-content:center}
 main>*{flex:none}
@@ -1215,8 +1213,8 @@ $("hint").onclick=()=>{
   if(h.bad!=null){const l=links[h.bad];links.splice(h.bad,1);render();const n=document.createElement("span");snapAway(l);n.className="note";
     n.textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;$("msg").replaceChildren(n);return}
   h.show.pair.forEach(w=>{const x=L.words.find(o=>o.w===w),d=el(x.r,x.c);d.classList.remove("hint");void d.offsetWidth;d.classList.add("hint")});
-  $("msg").textContent=`Try ${h.show.pair[0].toUpperCase()} and ${h.show.pair[1].toUpperCase()}${block.length?`. The blinking line${block.length>1?"s are":" is"} in the way`:""}`;
-  block.forEach(l=>{const p=line(l.cells,"#fff","inway");setTimeout(()=>p.remove(),2400)})};
+  $("msg").textContent=`Try ${h.show.pair[0].toUpperCase()} and ${h.show.pair[1].toUpperCase()}${block.length?`. ${inWay(block.map(l=>`"${l.label}"`))} in the way`:""}`};
+const inWay=n=>n.length<2?n[0]+" is":n.length<3?n.join(" and ")+" are":`${n[0]}, ${n[1]} and ${n.length-2} more are`;
 // Draws one whole link. The pair a hint already lit comes first, and any line in the way is taken off. Two taps, because these are rare
 let armed=null;const disarm=()=>{clearTimeout(armed);armed=null;$("draw").classList.remove("armed")};
 $("draw").onclick=()=>{
