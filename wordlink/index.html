@@ -711,21 +711,19 @@ const events=store.get("events",[]);
 // a short id for a board, the same wherever it sits in the level order
 function boardId(B){let h=2166136261;for(const c of B.n+":"+B.words.map(w=>w.w+w.r+w.c).join(","))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(36).slice(0,6)}
 // ---------- play stats (app only, Firebase). Eight events, sent only when allowed; the browser version sends nothing ----------
-// Europe and the UK are asked first (EU rules); everyone can switch it off in Settings. Nothing here may ever get in the way of playing
+// everyone is asked first, at level 3, and can switch it off in Settings. Nothing here may ever get in the way of playing
 const STATS=(()=>{const P=n=>NATIVE&&Capacitor.Plugins?Capacitor.Plugins[n]:null,fb=()=>P("FirebaseAnalytics");
-  const zone=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){return ""}})();
-  const europe=!zone||/^Europe\/|^Atlantic\/(Canary|Madeira|Azores|Reykjavik|Faroe)|^Arctic\/|^Asia\/(Nicosia|Famagusta)|^Africa\/Ceuta/.test(zone);
   let ok=store.get("stats_ok",null),waiting=[],on=false,run=store.get("stats_run",{k:""});const keep=()=>store.set("stats_run",run); // counts for this level, kept through restarts
-  
-  const allowed=()=>ok===null?!europe:ok;
+  let ids=store.get("stats_ids",[]); // the random IDs this phone has shared stats under, so a player can ask for them to be deleted
+  const allowed=()=>ok===true;
   const out=(name,params)=>{try{Promise.resolve(fb().logEvent({name,params})).catch(()=>{})}catch(e){}};
   const send=(name,params)=>{if(!fb()||ok===false)return;params={level,mode:mode||"levels",...params};if(on)out(name,params);else if(waiting.length<200)waiting.push([name,params])};
   async function begin(){if(!fb()||on||!allowed())return;try{await fb().setEnabled({enabled:true});await fb().setUserProperty({key:"build",value:store.get("tester",false)?"test":ADCFG.live?"live":"friends"})}catch(e){return}
-    if(!allowed())return;on=true;waiting.splice(0).forEach(x=>out(...x));tune()}
+    if(!allowed())return;on=true;fb().getAppInstanceId().then(({appInstanceId:i})=>{if(i&&!ids.includes(i))store.set("stats_ids",ids=[...ids,i])}).catch(()=>{});waiting.splice(0).forEach(x=>out(...x));tune()}
   // numbers you can change in Firebase without an update. Anything silly or missing keeps the built-in value
   async function tune(){const c=P("FirebaseRemoteConfig");if(!c)return;const num=async(k,lo,hi,set)=>{const v=(await c.getNumber({key:k})).value;if(Number.isInteger(v)&&v>=lo&&v<=hi)set(v)};
     try{await c.fetchAndActivate();await num("ad_every",2,20,v=>AD_EVERY=v);await num("ad_from",5,100,v=>AD_FROM=v)}catch(e){}}
-  return {begin,allowed,has:()=>!!fb(),mustAsk:()=>!!fb()&&ok===null&&europe&&!mode&&level>=3,
+  return {begin,allowed,has:()=>!!fb(),ids:()=>ids,mustAsk:()=>!!fb()&&ok===null&&!mode&&level>=3,
     set(v){ok=v;store.set("stats_ok",v);if(v)return begin();on=false;waiting=[];try{Promise.resolve(fb().setEnabled({enabled:false})).catch(()=>{});Promise.resolve(fb().resetAnalyticsData()).catch(()=>{})}catch(e){}},
     start(){const k=(mode||"")+cur.b;if(k===run.k){run.r++;return keep()}run={k,w:0,h:0,r:0};keep();send("level_start",{kind:L.kind||"normal"})},
     done(seconds){send("level_complete",{kind:L.kind||"normal",seconds,mistakes:run.w,hints:run.h,drawn:run.d||0,returns:run.r})},
@@ -1125,7 +1123,7 @@ const WEBADS={ready:()=>true,start(){},interstitial(done){const w=document.creat
 const ADCFG={live:false,
   ids:{ios:{inter:"",reward:""},android:{inter:"",reward:""}},
   test:{ios:{inter:"ca-app-pub-3940256099942544/4411468910",reward:"ca-app-pub-3940256099942544/1712485313"},android:{inter:"ca-app-pub-3940256099942544/1033173712",reward:"ca-app-pub-3940256099942544/5224354917"}}};
-const NO_ADS_ID="com.linktionary.game.removeads",PRIVACY_URL="https://rlvkearns-lang.github.io/playtest/privacy.html";
+const NO_ADS_ID="com.linktionary.game.removeads",EMAIL="linktionarygame@gmail.com",PRIVACY_URL="https://rlvkearns-lang.github.io/playtest/privacy.html";
 const plug=n=>NATIVE&&Capacitor.Plugins?Capacitor.Plugins[n]:null;
 let noAds=store.get("noAds",false),privacyChoices=false;
 const NATADS=(()=>{const A=()=>plug("AdMob"),real=()=>ADCFG.live&&!store.get("tester",false),id=k=>(real()?ADCFG.ids:ADCFG.test)[Capacitor.getPlatform()][k];
@@ -1168,7 +1166,7 @@ if(NATIVE)SHOP.load();
 STATS.begin();
 function appSettings(){// extra Settings rows in the app
   return `${ADCFG.live&&store.get("tester",false)?`<div class="row">Test ads<b>✓</b></div>`:""}${STATS.has()?`<label class="row">Share play stats<input type="checkbox" class="sw" id="sStats"${STATS.allowed()?" checked":""}></label>`:""}${noAds?`<div class="row">Ads removed<b>✓</b></div>`:SHOP.product?`<button class="main" id="sNoAds">Remove ads · ${SHOP.product.priceString}</button>`:""}
-    <div class="links">${plug("NativePurchases")&&!noAds?`<button id="sRestore">Restore purchase</button>`:""}${privacyChoices?`<button id="sChoices">Privacy choices</button>`:""}<button id="sPrivacy">Privacy policy</button></div>`}
+    <div class="links">${plug("NativePurchases")&&!noAds?`<button id="sRestore">Restore purchase</button>`:""}${privacyChoices?`<button id="sChoices">Privacy choices</button>`:""}${STATS.ids().length?`<button id="sForget">Delete my play stats</button>`:""}<button id="sPrivacy">Privacy policy</button></div>`}
 function wireAppSettings(w){const redo=()=>{w.remove();openSettings()};
   if($("sNoAds"))$("sNoAds").onclick=async e=>{const b=e.currentTarget,t=b.textContent;b.disabled=true;b.textContent="One moment…";let ok=false;try{ok=await SHOP.buy()}catch(x){}
     if(!w.isConnected)return;if(ok)redo();else{b.disabled=false;b.textContent=t}};
@@ -1176,6 +1174,10 @@ function wireAppSettings(w){const redo=()=>{w.remove();openSettings()};
     if(!w.isConnected)return;if(ok)redo();else{b.disabled=false;b.textContent=err?"Couldn't check. Try again":"Nothing to restore"}};
   if($("sChoices"))$("sChoices").onclick=()=>ADS.choices();
   if($("sStats"))$("sStats").onchange=e=>STATS.set(e.target.checked);
+  // opens an email with the IDs filled in. They stay on screen too, for phones with no email app
+  if($("sForget"))$("sForget").onclick=e=>{const id=STATS.ids().join(", ");STATS.set(false);$("sStats").checked=false;
+    window.open(`mailto:${EMAIL}?subject=${encodeURIComponent("Delete my play stats")}&body=${encodeURIComponent("Please delete the play stats for this ID: "+id)}`,"_blank");
+    const n=document.createElement("small");n.style.cssText="display:block;margin:6px 0;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere";n.textContent=`Email ${EMAIL} with this ID: ${id}`;e.currentTarget.parentNode.before(n);e.currentTarget.remove()};
   $("sPrivacy").onclick=()=>window.open(PRIVACY_URL,"_blank")}
 // What the next hint should do. A wrong link goes first. Then, if the lines drawn so far leave no room for the rest, the one in the way.
 // Otherwise it points out a link that still fits, with a route that leaves room for the others
