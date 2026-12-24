@@ -376,6 +376,16 @@ h1{transform:none;text-shadow:none}
 .choices .passed{color:white;background:#188058}
 .choices .now{outline:3px solid #fa7541}
 .picker #mDone{margin-top:14px}
+</style><style>
+.win .report{padding:16px;max-height:90dvh;display:flex;flex-direction:column}
+.report p,.report article div{font-size:14px;line-height:1.35}
+.report section{overflow-y:auto;min-height:100px;overscroll-behavior:contain;text-align:left}
+.report article{background:white;border-radius:14px;padding:12px;margin:6px 0;font-size:17px}
+.report strong{float:right;color:#584396}
+.report article div{margin-top:4px;color:#594e72}
+.report .main,.picker #mResults,.picker #mDone{margin-top:8px;font-size:17px;padding:9px;min-height:40px}
+.picker #mResults,.picker #mDone{width:46%;margin-inline:1%}
+.report #closeLog,.picker #mDone{background:#665888}
 </style></head>
 <body>
 <main>
@@ -874,7 +884,7 @@ function build(){
   fx=document.createElementNS("http://www.w3.org/2000/svg","svg");fx.setAttribute("class","fx");fx.setAttribute("viewBox",`0 0 ${L.n} ${L.n}`);fx.setAttribute("preserveAspectRatio","none");g.appendChild(fx);
   $("lvl").textContent=mode?dayName(mode,dayRun.no):"Level "+level;$("msg").textContent="";fit();render();
   // a level that teaches something shows that card first, then its Hard, Expert or Monster card
-  // Playtest starts immediately.
+  if(!mode)trackStart();
 }
 function stageUI(){if(mode){const d=new Date((dayRun.no*(mode==="boss"?7:1)+(mode==="boss"?5:0)+DAY0)*864e5);
     $("league").textContent=mode==="boss"?"Weekend":d.toLocaleDateString("en",{timeZone:"UTC",month:"short",day:"numeric"});$("league").style.background=mode==="boss"?"#6b3fc4":"#1f8a56";$("pipsbar").innerHTML="";
@@ -949,7 +959,7 @@ function freeColor(){const usedC=new Set(links.map(l=>l.color));return COLORS.fi
 // big boards have more lines than colours: never put two lines of the same colour side by side
 function clearColor(cells,want){const by=c=>links.filter(l=>l.color===c),near=c=>by(c).some(l=>l.cells.some(x=>cells.some(y=>Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1])<2)));
   if(!near(want))return want;return COLORS.filter(c=>!near(c)).sort((x,y)=>by(x).length-by(y).length)[0]||want}
-function removeLink(idx){links.splice(idx,1);sfx("unlink");$("msg").textContent=""}
+function removeLink(idx){countEvent("undo");links.splice(idx,1);sfx("unlink");$("msg").textContent=""}
 
 const g=$("grid");
 // two fingers zoom and move the board; one finger always draws
@@ -1029,7 +1039,7 @@ let party=false; // the board is solved and the confetti is on its way: nothing 
 ["pointerdown","click"].forEach(t=>addEventListener(t,e=>{if(party&&!e.target.closest?.(".adbreak")){e.stopImmediatePropagation();e.preventDefault()}},true));
 // everything a win earns is saved here, and the saved level moves on, so closing the app before Next loses nothing and repeats nothing
 const completed=new Set(store.get("completed",[]));
-let solved=null;function levelSolved(){if(solved)return;completed.add(level);store.set("completed",[...completed]);const expert=L.kind==="expert",s=Math.round((Date.now()-cur.t0)/1000);solved={plus:0};
+let solved=null;function levelSolved(){if(solved)return;finishRun();completed.add(level);store.set("completed",[...completed]);const expert=L.kind==="expert",s=Math.round((Date.now()-cur.t0)/1000);solved={plus:0};
   session.end("win");logE("win",{s,...(expert?{expert:1}:{})});STATS.done(s);record("won");wins++;store.set("wins",wins);adWins++;store.set("adWins",adWins);
   if(expert){const g=stageOf(level);if(!cleared.includes(g)){cleared.push(g);store.set("cleared",cleared)}solved.plus=3;addDraws(1)}else if(wins%HINT_EVERY===0)solved.plus=1;
   hints+=solved.plus;store.set("hints",hints);store.set("lines",null);store.set("level",level+1)}
@@ -1037,7 +1047,7 @@ let solved=null;function levelSolved(){if(solved)return;completed.add(level);sto
 function celebrate(){const big=!!mode||L.kind==="expert";setTimeout(win,L.kind==="expert"?1700:big?1150:Math.max(900,links.length*110+650));unzoom();sfx(big?"win":"tune",links.length);buzz(big?[20,40,20,40,80]:[20,40,30]);
   links.forEach((l,k)=>setTimeout(()=>{const pl=svg.querySelectorAll("polyline")[k];if(pl){pl.classList.remove("flash");pl.getBoundingClientRect();pl.classList.add("flash")}pulseAlong(l.cells)},k*110));
   L.words.forEach((w,i)=>bump(i,150+(w.r+w.c)*45));if(big)setTimeout(confetti,250);if(L.kind==="expert"){setTimeout(confetti,700);setTimeout(confetti,1150)}}
-function reject(a,b,text){session.action();session.log("invalid");[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");d.addEventListener("animationend",()=>d.classList.remove("wrong"),{once:true})});
+function reject(a,b,text){countEvent("invalid");session.action();session.log("invalid");[a,b].forEach(i=>{const d=el(W(i).r,W(i).c);d.classList.remove("wrong");void d.offsetWidth;d.classList.add("wrong");d.addEventListener("animationend",()=>d.classList.remove("wrong"),{once:true})});
   sfx("wrong");buzz([40,50,40]);streak=0;if(cur)cur.wrong++;logE("wrong");$("msg").textContent=text;drag=null;render()}
 function pathOk(cells,b){const t=W(b),e=cells[cells.length-1];if(e[0]!==t.r||e[1]!==t.c)return false;
   return cells.every((c,i)=>!i||Math.abs(c[0]-cells[i-1][0])+Math.abs(c[1]-cells[i-1][1])===1)}
@@ -1047,7 +1057,7 @@ function finish(b){if(!pathOk(drag.cells,b))return cancel();const a=drag.a,wa=W(
   const r=rel(wa,wb,L.types);
   if(!r){const other=REL.get(wa)&&REL.get(wa).get(wb);STATS.wrong(wa,wb,other);
     return reject(a,b,other?`${A} and ${B} are "${TYPES[other.t].name}", which doesn't count on this board`:`${A} and ${B} don't link`)}
-  session.action();links.push({a,b,cells:drag.cells.slice(),color:clearColor(drag.cells,drag.color),label:r.label,t:r.t});drag=null;
+  if(!L.sol.some(([x,y])=>pairKey(x,y)===pairKey(wa,wb)))countEvent("decoys");session.action();links.push({a,b,cells:drag.cells.slice(),color:clearColor(drag.cells,drag.color),label:r.label,t:r.t});drag=null;
   sfx("link",r.t,links.length-1);$("msg").textContent="";render();linkJuice(links[links.length-1]);
   if(L.words.every((w,i)=>deg(i)===w.need)){if(mode)daySolved();else levelSolved();party=true;setTimeout(celebrate,350)}
 }
@@ -1112,7 +1122,7 @@ function win(){party=false;if(mode){if(!dayRun.over)daySolved();if(mode==="boss"
   setTimeout(()=>afterWin(()=>{party=false;bx.classList.remove("depart");levelUp();bx.classList.add("arrive");setTimeout(()=>bx.classList.remove("arrive"),360);if(plus)gained(plus)}),matchMedia("(prefers-reduced-motion:reduce)").matches?0:240)}
 // a hint earned by winning floats up from the bulb
 function gained(n){const h=$("hint"),e=document.createElement("span");e.className="plus1";e.textContent=`+${n} hint`;h.appendChild(e);setTimeout(()=>e.remove(),1800);h.classList.remove("stuck");void h.offsetWidth;h.classList.add("stuck")}
-$("reset").onclick=()=>{session.end("reset");store.set(slot("lines"),null);build()};
+$("reset").onclick=()=>{countEvent("resets");session.end("reset");store.set(slot("lines"),null);build()};
 function gotHint(){logE("ad_watched");STATS.ad("hint");hints++;store.set("hints",hints);showHints();$("msg").textContent="Hint added"}
 function gotDraw(){logE("ad_watched");STATS.ad("link");addDraws(1);$("msg").textContent="Link added"}
 // the same offer is already up, or its ad is loading
@@ -1234,7 +1244,7 @@ $("hint").onclick=()=>{
       offer("+1 hint",gotHint);return}
     store.set(slot("hinted"),{b:id,k:told.concat(what,block.map(linkKey))}); // the words on the lines in the way are free to see again too
     session.hint();if(cur)cur.hints++;if(dayRun){dayRun.h++;dayTick()}logE("hint");if(!freeHints())hints--;store.set("hints",hints);showHints();STATS.hint()}
-  sfx("hint");unzoom();
+  countEvent("hints");sfx("hint");unzoom();
   if(h.bad!=null){const l=links[h.bad];links.splice(h.bad,1);render();const n=document.createElement("span");snapAway(l);n.className="note";
     n.textContent=`"${l.label}" is a real link, but it isn't part of the answer.`;$("msg").replaceChildren(n);return}
   h.show.pair.forEach(w=>{const x=L.words.find(o=>o.w===w),d=el(x.r,x.c);d.classList.remove("hint");void d.offsetWidth;d.classList.add("hint")});
@@ -1254,21 +1264,64 @@ $("draw").onclick=()=>{
     addDraws(-1)}
   disarm();idle={s:0,b:cur&&cur.b,n:now.length,w:cur?cur.wrong:0,next:0};
   if(!mine.includes(what)){session.hint();if(cur)cur.hints++;if(dayRun){dayRun.h++;dayTick()}logE("drawn");STATS.draw()}
-  put("drawn",what);put("hinted",what); // if it comes undone, seeing or drawing it again is free
+  countEvent("draws");put("drawn",what);put("hinted",what); // if it comes undone, seeing or drawing it again is free
   unzoom();buzz(12);links=now;drag=null;render();off.forEach(l=>snapAway(l,L.sol.some(p=>pairKey(...p)===linkKey(l))?"#2fae5a":undefined));
   const at=c=>wordAt.get(key(...c)),a=at(h.path[0]),b=at(h.path[h.path.length-1]);drag={a,cells:h.path.map(c=>[...c]),color:freeColor(),target:b};finish(b)};
 // results as plain text, shared through the phone's share menu (or copied) so testers can send them to you
+// Local playtest log. One run spans resets and visits until the puzzle is solved.
+const runs=store.get("runsV1",null)??Object.entries(stats).filter(([,x])=>x.r==="won").map(([lv,x])=>({lv:+lv,ms:x.s*1000,invalid:x.w,hints:x.h,done:true,old:true}));
+let run=null,started=null;
+function saveRuns(){store.set("runsV1",runs)}
+function tick(pause=false){
+ const now=performance.now();
+ if(run&&started!==null)run.ms+=now-started;
+ started=run&&!pause&&!document.hidden&&!$("winbox")&&$("home").classList.contains("gone")?now:null;
+}
+function trackStart(){
+ tick(true);
+ run=runs.find(x=>x.lv===level&&!x.done);
+ if(!run){
+  run={lv:level,ms:0,invalid:0,decoys:0,undo:0,resets:0,hints:0,draws:0,done:false};
+  runs.push(run);
+ }
+ tick();saveRuns()
+}
+function countEvent(field){if(run){tick();run[field]++;saveRuns()}}
+function finishRun(){if(run){tick(true);run.done=true;run=null;saveRuns()}}
+const clockObserver=new MutationObserver(()=>tick());
+clockObserver.observe(document.body,{childList:true});
+clockObserver.observe($("home"),{attributes:true,attributeFilter:["class"]});
+document.addEventListener("visibilitychange",()=>{tick();saveRuns()});
+window.addEventListener("pagehide",()=>{tick(true);saveRuns()});
+window.addEventListener("pageshow",()=>tick());
+setInterval(()=>{if(started!==null){tick();saveRuns()}},1000);
+function runRows(){
+ tick();
+ const num={};
+ return runs.slice().sort((a,b)=>a.lv-b.lv).map(x=>{
+  const n=num[x.lv]=(num[x.lv]||0)+1,s=Math.round(x.ms/1000);
+  return [x.lv+(n>1?"."+n:""),x.old?"Earlier":x.done?"Solved":"Open",Math.floor(s/60)+":"+String(s%60).padStart(2,"0"),x.invalid,x.decoys??"–",x.undo??"–",x.resets??"–",x.hints,x.draws??"–"]
+ })
+}
 function resultsText(){
-  const ls=Object.keys(stats).map(Number).sort((a,b)=>a-b),won=ls.filter(l=>stats[l].r==="won").length,skipped=ls.filter(l=>stats[l].r==="skipped").length;
-  const t=s=>s>=60?`${Math.floor(s/60)}m${String(s%60).padStart(2,"0")}s`:`${s}s`;
-  const n=e=>events.filter(x=>x.e===e&&!x.m).length,wonT=ls.filter(l=>stats[l].r==="won").map(l=>stats[l].s);
-  const played=ls.reduce((a,l)=>a+stats[l].s,0),avg=wonT.length?Math.round(wonT.reduce((a,b)=>a+b,0)/wonT.length):0;
-  const days=new Set(events.filter(x=>x.e==="open").map(x=>new Date(x.t).toDateString())).size;
-  return [`Linktionary results`,`On level ${level} (${stageName(stageOf(level))}). Won ${won}, skipped ${skipped}. Hints left ${hints}. Stages cleared: ${cleared.length}.`,
-    `Opened the game ${n("open")} time${n("open")===1?"":"s"} over ${days} day${days===1?"":"s"}. Played ${t(played)} in all, ${t(avg)} per level won.`,
-    `Daily boards done ${dayCount("daily")}, best streak ${dayStore("daily").best}, weekend monsters beaten ${dayCount("boss")}.`,
-    `Wrong links ${n("wrong")}, hints used ${n("hint")}, links drawn ${n("drawn")}, bonus offers seen ${n("ad_offer")}, taken ${n("ad_watched")}.`,``,
-    ...ls.map(l=>{const x=stats[l];return `L${l}${x.b?" ["+x.b+"]":""} ${x.r==="won"?"won":"SKIPPED"} ${t(x.s)}, ${x.w} wrong, ${x.h} hint${x.h===1?"":"s"}`})].join("\n")}
+ return ["Linktionary 30 · Normal 1–10 / Hard 11–20 / Expert 21–30",
+ "Level.run,Status,Time (m:ss),Rejected,Decoys,Undos,Resets,Hints,Auto draws",
+ ...runRows().map(r=>r.join(",")),"Earlier = legacy timing and counts. Open = unfinished."].join("\n")
+}
+function openResults(){
+ const rows=runRows(),w=$("winbox");
+ w.className="win";
+ w.innerHTML=`<div class="report"><h2>Playtest results</h2>
+ <p>Time runs while the board is visible. Mistakes are rejected links. Decoys are accepted links outside the solution.</p>
+ <section>${rows.map(([lv,status,t,errors,d,u,r,h,a])=>`<article><b>Level ${lv} · ${status}</b><strong>${t}</strong>
+ <div>${errors} rejected · ${d} decoys · ${u} undos<br>${r} resets · ${h} hints · ${a} auto draws</div></article>`).join("")||"Play a level to see your results."}</section>
+ ${runs.some(x=>x.old)?"<p>Earlier runs use the original timer. Missing counts are marked –.</p>":""}
+ <button class="main" id="copyLog">Copy results</button><button class="main" id="shareLog">Share</button><button class="main" id="closeLog">Close</button></div>`;
+ w.onclick=e=>{if(e.target===w)w.remove()};
+ $("closeLog").onclick=()=>w.remove();
+ $("shareLog").onclick=e=>sendResults(e.target);
+ $("copyLog").onclick=async e=>{const text=resultsText();try{await navigator.clipboard.writeText(text);e.target.textContent="Copied!"}catch{prompt("Copy results",text)}}
+}
 async function sendResults(btn){const text=resultsText();
   if(navigator.share){try{await navigator.share({title:"Linktionary results",text});return}catch(e){if(e&&e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(text);btn.textContent="Copied! Paste it in a message"}catch(e){prompt("Copy this and send it:",text)}}
@@ -1284,7 +1337,7 @@ function openSettings(){
     <label class="row"><span>Bigger words<small>Shows the word you touch. Or pinch the board to zoom.</small></span><input type="checkbox" class="sw" id="sBig"${settings.big?" checked":""}></label>
     <div class="row" style="margin-bottom:0"><span>Board color<small>Beat Expert levels to unlock more</small></span></div><div class="themes" id="sTheme">${THEMES.map((t,i)=>`<button class="th${i===settings.theme?" on":""}${themeUnlocked(i)?"":" locked"}" data-i="${i}" style="background:${t[1]}" aria-label="${t[0]}${themeUnlocked(i)?"":" (locked)"}" title="${themeUnlocked(i)?t[0]:"Beat "+stageName(themeStage(i))}"><i style="background:${t[2]}"></i><i style="background:${t[3]}"></i><i style="background:${t[3]}"></i><i style="background:${t[2]}"></i>${themeUnlocked(i)?"":`<span class="lk">🔒</span>`}</button>`).join("")}</div>
     ${testRow()}
-    ${NATIVE?appSettings():`<button class="main" id="sSend">Send my results</button>`}
+    ${NATIVE?appSettings():`<button class="main" id="sSend">View results</button>`}
     <button class="main" id="sDone" style="background:#6e6789">Done</button></div>`;
   document.body.appendChild(w);
   let taps=0;if(NATIVE)w.querySelector("h2").onclick=()=>{if(++taps<5)return;store.set("tester",!store.get("tester",false));buzz(30);ADS.forget();showHints();w.remove();openSettings()};
@@ -1295,7 +1348,7 @@ function openSettings(){
     if($("sFree"))$("sFree").onchange=e=>{settings.free=e.target.checked;saveSettings();showHints()};
     if($("sJump"))$("sJump").onsubmit=e=>{e.preventDefault();jumpTo(+$("sLevel").value)};
     if(NATIVE)wireAppSettings(w);
-    if($("sSend"))$("sSend").onclick=e=>sendResults(e.target); // playtest only: not in the app
+    if($("sSend"))$("sSend").onclick=openResults; // playtest only: not in the app
   const close=()=>w.remove();$("sDone").onclick=close;w.onclick=e=>{if(e.target===w)close()}}
 // quicker while testing: tap the level number above the board
 // show the focus ring only for people using a keyboard
@@ -1308,9 +1361,9 @@ const MAP_PAGES=[[0,7],[7,LEAGUES.length]].filter(([a])=>a*4<STAGES);
 function openMap(){
  if(party||$("winbox"))return;
  const w=document.createElement("div");w.className="win";w.id="winbox";
- w.innerHTML=`<div class="picker"><h2>${completed.size===30?"All 30 solved!":"Choose level"}</h2>${[0,1,2].map(s=>`<div class="group">${stageName(s)}</div><div class="choices">${Array.from({length:10},(_,i)=>{const n=10*s+i+1;return `<button data-lv="${n}" class="${completed.has(n)?"passed":""} ${n===level?"now":""}">${n}</button>`}).join("")}</div>`).join("")}<button class="main" id="mDone">Close</button></div>`;
+ w.innerHTML=`<div class="picker"><h2>${completed.size===30?"All 30 solved!":"Choose level"}</h2>${[0,1,2].map(s=>`<div class="group">${stageName(s)}</div><div class="choices">${Array.from({length:10},(_,i)=>{const n=10*s+i+1;return `<button data-lv="${n}" class="${completed.has(n)?"passed":""} ${n===level?"now":""}">${n}</button>`}).join("")}</div>`).join("")}<button class="main" id="mResults">Results</button><button class="main" id="mDone">Close</button></div>`;
  document.body.appendChild(w);
- w.onclick=e=>{if(e.target===w||e.target.id==="mDone")w.remove();else if(e.target.dataset.lv)jumpTo(+e.target.dataset.lv)}
+ w.onclick=e=>{if(e.target.id==="mResults")openResults();else if(e.target===w||e.target.id==="mDone")w.remove();else if(e.target.dataset.lv)jumpTo(+e.target.dataset.lv)}
 }
 $("mapBtn").onclick=tap(openMap);
 showHints();
