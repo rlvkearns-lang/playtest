@@ -390,7 +390,6 @@ h1{transform:none;text-shadow:none}
 #hearts{display:flex;gap:5px;align-self:center;align-items:center;flex:none;height:24px}
 #hearts svg{width:22px;height:21px;fill:#f54351;filter:drop-shadow(0 2px 0 #c62743)}
 #hearts .spent{fill:#ded4ce;filter:drop-shadow(0 2px 0 #c7b9b3)}
-#hearts small{font:600 15px Fredoka,sans-serif;color:#442c67;margin-left:4px;font-variant-numeric:tabular-nums}
 @media(max-height:740px){#hearts{height:18px}#hearts svg{width:17px;height:16px}}
 </style></head>
 <body>
@@ -1286,7 +1285,7 @@ function tick(pause=false){
 function heartLimit(){return {normal:5,hard:7,expert:10}[L.kind]}
 function paintHearts(){
  const n=heartLimit(),left=run.left,bar=$("hearts");
- bar.innerHTML=Array.from({length:n},(_,i)=>`<svg aria-hidden="true" class="${i>=left?"spent":""}" viewBox="0 0 24 22"><path d="M12 21C9 18 1 12 1 7A6 6 0 0 1 12 3.6 6 6 0 0 1 23 7C23 12 15 18 12 21Z"/><path fill="#fff" opacity=".42" d="M4 7Q4 3 8 4Q5 5 5 8Z"/></svg>`).join("")+`<small>${left}/${n}</small>`;
+ bar.innerHTML=Array.from({length:n},(_,i)=>`<svg aria-hidden="true" class="${i>=left?"spent":""}" viewBox="0 0 24 22"><path d="M12 21C9 18 1 12 1 7A6 6 0 0 1 12 3.6 6 6 0 0 1 23 7C23 12 15 18 12 21Z"/><path fill="#fff" opacity=".42" d="M4 7Q4 3 8 4Q5 5 5 8Z"/></svg>`).join("");
  bar.setAttribute("aria-label",left+" of "+n+" hearts left");
 }
 function loseHeart(){
